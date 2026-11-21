@@ -251,6 +251,10 @@ db.createCollection("gatos", {
 });
 ```
 
+> **Captura pendiente:** guardar como `capturas/EA3_02_atlas_validacion.png`.
+
+![Pestaña Validation en MongoDB Atlas con el $jsonSchema en modo strict](capturas/EA3_02_atlas_validacion.png)
+
 ### 3.4 Estructura de la colección `gatos`
 
 | Campo | Tipo | Obligatorio | Ejemplo | Descripción |
@@ -343,9 +347,9 @@ db.gatos.insertOne({
 
 **Resultado esperado:** `acknowledged: true` e `insertedId: 1`.
 
-> **Captura pendiente:** guardar como `docs/capturas/EA3_01_insert_one.png`.
+> **Captura pendiente:** guardar como `capturas/EA3_01_primer_insert.png`.
 
-![Inserción inicial de Milo](capturas/EA3_01_insert_one.png)
+![Ejecución del script 01: creación con validación e inserción de Milo](capturas/EA3_01_primer_insert.png)
 
 #### Lote de 10 documentos
 
@@ -353,9 +357,9 @@ El script 02 ejecuta un `insertOne()` y un `insertMany()` con 9 gatos adicionale
 
 **Resultado esperado:** 10 documentos en la colección.
 
-> **Captura pendiente:** guardar como `docs/capturas/EA3_02_insert_many.png`.
+> **Captura pendiente:** guardar como `capturas/EA3_03_crud_create.png`.
 
-![Inserción del lote de gatos](capturas/EA3_02_insert_many.png)
+![Bloque CREATE: carga de los 10 gatos con IDs 1 al 10](capturas/EA3_03_crud_create.png)
 
 ### 4.2 READ
 
@@ -420,6 +424,10 @@ db.gatos.find({
 
 **Resultado esperado:** `_id` 1, 2, 4, 5, 7 y 10.
 
+> **Captura pendiente:** guardar como `capturas/EA3_04_crud_read_filtros.png`.
+
+![Bloque READ: filtros con rangos, arreglos, notación punto y $or](capturas/EA3_04_crud_read_filtros.png)
+
 #### Proyección, ordenamiento y límite
 
 ```js
@@ -449,9 +457,9 @@ db.gatos.distinct('raza');
 * Estados: `ACTIVO`, `ADOPTADO` y `FALLECIDO`.
 * Razas: `Mestizo`, `Siamés`, `Naranja`, `Bengalí`, `Persa` y `Angora`.
 
-> **Captura pendiente:** guardar como `docs/capturas/EA3_03_reads.png`.
+> **Captura pendiente:** guardar como `capturas/EA3_05_crud_read_proyeccion.png`.
 
-![Consultas de lectura](capturas/EA3_03_reads.png)
+![Bloque READ: proyección sin _id, sort, limit y distinct](capturas/EA3_05_crud_read_proyeccion.png)
 
 ### 4.3 UPDATE
 
@@ -483,9 +491,9 @@ db.gatos.updateMany(
 
 **Resultado esperado:** 4 documentos modificados (`_id` 1, 3, 7 y 8), todos con la nueva etiqueta `campana_adopcion_2026` y esterilización confirmada.
 
-> **Captura pendiente:** guardar como `docs/capturas/EA3_04_updates.png`.
+> **Captura pendiente:** guardar como `capturas/EA3_06_crud_update.png`.
 
-![Actualizaciones](capturas/EA3_04_updates.png)
+![Bloque UPDATE: updateOne con $set/$inc y updateMany con $set/$push](capturas/EA3_06_crud_update.png)
 
 ### 4.4 DELETE
 
@@ -508,23 +516,28 @@ db.gatos.deleteMany({
 
 **Resultado esperado:** 3 documentos eliminados (`_id` 3, 5 y 8), correspondientes a gatos adoptados sin patologías registradas.
 
-> **Captura pendiente:** guardar como `docs/capturas/EA3_05_deletes.png`.
+> **Captura pendiente:** guardar como `capturas/EA3_07_crud_delete.png`.
 
-![Eliminaciones](capturas/EA3_05_deletes.png)
+![Bloque DELETE: deleteOne, deleteMany y countDocuments con los 6 registros finales](capturas/EA3_07_crud_delete.png)
 
 ### 4.5 Resumen de resultados
 
 | Operación | Cantidad esperada | Evidencia |
 |---|---:|---|
-| Creación de colección con validador | 1 | Captura 01 |
+| Creación de colección con validador | 1 | Captura 02 |
 | `insertOne()` inicial | 1 | Captura 01 |
-| `insertOne()` + `insertMany()` del script 02 | 10 | Captura 02 |
-| Consultas de lectura | 8 bloques | Captura 03 |
-| `updateOne()` | 1 modificado | Captura 04 |
-| `updateMany()` | 4 modificados | Captura 04 |
-| `deleteOne()` | 1 eliminado | Captura 05 |
-| `deleteMany()` | 3 eliminados | Captura 05 |
-| Documentos finales | 6 | Captura final |
+| `insertOne()` + `insertMany()` del script 02 | 10 | Captura 03 |
+| Consultas de filtros y operadores | 8 bloques | Captura 04 |
+| Consultas de proyección, orden y `distinct()` | 3 bloques | Captura 05 |
+| `updateOne()` | 1 modificado | Captura 06 |
+| `updateMany()` | 4 modificados | Captura 06 |
+| `deleteOne()` | 1 eliminado | Captura 07 |
+| `deleteMany()` | 3 eliminados | Captura 07 |
+| Documentos finales en Atlas | 6 | Captura 08 |
+
+> **Captura pendiente:** guardar como `capturas/EA3_08_atlas_coleccion_final.png`.
+
+![Vista Browse Collections en MongoDB Atlas con los 6 documentos finales](capturas/EA3_08_atlas_coleccion_final.png)
 
 ### 4.6 Desafíos técnicos
 
@@ -585,13 +598,16 @@ Se ejecutaron las cuatro operaciones CRUD, se validaron consultas con rangos, op
 
 Las evidencias deben guardarse en `docs/capturas/` con los nombres sugeridos:
 
-* `EA3_01_insert_one.png`
-* `EA3_02_insert_many.png`
-* `EA3_03_reads.png`
-* `EA3_04_updates.png`
-* `EA3_05_deletes.png`
-* `EA3_06_final.png`
+* `capturas/EA3_01_primer_insert.png`
+* `capturas/EA3_02_atlas_validacion.png`
+* `capturas/EA3_03_crud_create.png`
+* `capturas/EA3_04_crud_read_filtros.png`
+* `capturas/EA3_05_crud_read_proyeccion.png`
+* `capturas/EA3_06_crud_update.png`
+* `capturas/EA3_07_crud_delete.png`
+* `capturas/EA3_08_atlas_coleccion_final.png`
 
 ### 6.4 Guion de defensa
 
 * [`Guion_Defensa_Oral.md`](Guion_Defensa_Oral.md)
+* Láminas para PowerPoint/Canva: [`Presentacion_EA3_Laminas.md`](Presentacion_EA3_Laminas.md)

@@ -270,6 +270,7 @@ El orden es obligatorio para que las capturas y los resultados sean coherentes:
 
 * Informe: `docs/Informe_GatoTeca_EA3.md`
 * Guion de defensa oral: `docs/Guion_Defensa_Oral.md`
+* Láminas de la presentación: `docs/Presentacion_EA3_Laminas.md`
 * Esquema JSON: `anexos/esquema_gato.json`
 * Capturas: `docs/capturas/`
 
