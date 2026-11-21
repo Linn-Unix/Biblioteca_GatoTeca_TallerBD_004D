@@ -1,0 +1,597 @@
+# Informe Evaluación Parcial N° 3
+## Diseño e Implementación NoSQL en MongoDB Atlas — Biblioteca GatoTeca
+
+**Asignatura:** Taller de Base de Datos (BDY1103)  
+**Sección:** 004D  
+**Docente:** Carlos Orellana  
+**Integrantes:** Aolani Caiguan, Felipe Barra, Renata Orellana, Isidora Díaz  
+**Base de datos:** `gatoteca_db`  
+**Colección:** `gatos`  
+**Validación:** `$jsonSchema` estricta  
+**Motor:** MongoDB Atlas  
+**Herramienta:** MongoDB for VS Code / MongoDB Playground
+
+---
+
+## Índice
+
+1. [Introducción](#1-introducción)
+2. [Relacional vs. No Relacional](#2-relacional-vs-no-relacional)
+3. [Modelo Documental](#3-modelo-documental)
+4. [Operaciones CRUD con Pruebas](#4-operaciones-crud-con-pruebas)
+5. [Conclusión](#5-conclusión)
+6. [Anexos](#6-anexos)
+
+---
+
+## 1. Introducción
+
+### 1.1 Descripción del negocio
+
+GatoTeca es una biblioteca que combina el préstamo de libros con un café de gatos. Además de la operación bibliotecaria, el establecimiento administra la convivencia, alimentación, salud y adopción de los gatos que viven en el espacio.
+
+La Evaluación Parcial 3 continúa el caso de negocio trabajado en las evaluaciones anteriores. La EP2 resolvió la operación bibliotecaria mediante un modelo relacional en Oracle. Esta entrega se concentra en la **gestión documental de los gatos** mediante una colección única llamada `gatos`, dentro de la base de datos `gatoteca_db` en MongoDB Atlas.
+
+### 1.2 Problema
+
+La información de cada gato se encuentra distribuida en múltiples aspectos: identificación, fechas, estado dentro de la biblioteca, personalidad, configuración de alimentación, alergias y patologías. Si se modelara con tablas separadas, sería necesario unir raza, alimentación, salud, patologías y personalidad para reconstruir la ficha completa de un gato.
+
+El problema que aborda esta evaluación es:
+
+> Diseñar un modelo documental validado que permita registrar y consultar la ficha completa de un gato como una sola unidad, incluyendo su alimentación, personalidad y estado de salud, sin depender de múltiples tablas ni `JOIN`.
+
+### 1.3 Alcance
+
+El alcance de la EP3 incluye:
+
+* Crear la base de datos `gatoteca_db` en MongoDB Atlas.
+* Crear la colección `gatos` con validación `$jsonSchema` estricta.
+* Insertar un documento inicial de prueba y un lote de 10 gatos para el CRUD.
+* Ejecutar operaciones de creación, lectura, actualización y eliminación.
+* Consultar arreglos, subdocumentos y arreglos de subdocumentos.
+* Documentar el modelo, las decisiones de diseño, las pruebas y los desafíos técnicos.
+* Preparar el esquema JSON y el guion de defensa oral.
+
+No forman parte del alcance la interfaz gráfica, la autenticación de usuarios, la migración completa de los datos de Oracle ni la implementación de una API de backend.
+
+### 1.4 Tecnologías utilizadas
+
+| Tecnología | Uso en el proyecto |
+|---|---|
+| MongoDB Atlas | Clúster en la nube con la base `gatoteca_db`. |
+| MongoDB for VS Code | Conexión, exploración de colecciones y ejecución de Playgrounds. |
+| MongoDB Playground | Scripts `.mongodb.js` para crear el esquema y ejecutar el CRUD. |
+| `$jsonSchema` | Validación estricta de tipos, campos obligatorios y enums. |
+| JavaScript | Sintaxis de documentos, fechas y operadores. |
+| Git / GitHub | Control de versiones y entrega del repositorio. |
+| Oracle SQL / PL/SQL | Referencia del modelo relacional de la EP2. |
+
+---
+
+## 2. Relacional vs. No Relacional
+
+### 2.1 Comparativa general
+
+| Criterio | Modelo relacional (Oracle) | Modelo documental (MongoDB) |
+|---|---|---|
+| Unidad de almacenamiento | Tabla con filas y columnas. | Colección con documentos BSON/JSON. |
+| Esquema | Rígido y definido antes de insertar. | Flexible, con validación opcional mediante `$jsonSchema`. |
+| Relaciones | Claves foráneas y `JOIN`. | Subdocumentos, arreglos y referencias. |
+| Integridad | Restricciones, transacciones y normalización. | Validación de esquema y transacciones por sesión. |
+| Consultas complejas | SQL maduro, agregaciones y vistas. | MQL, agregaciones y `$lookup` cuando se requiere. |
+| Escalabilidad | Vertical principalmente; escalamiento horizontal complejo. | Horizontal mediante sharding. |
+| Lectura de una ficha completa | Varias tablas y `JOIN`. | Un documento con la información embebida. |
+| Casos típicos | Banca, ERP, contabilidad, datos altamente estructurados. | Perfiles, catálogos, eventos, contenido y operaciones por documento. |
+
+### 2.2 Ventajas y desventajas
+
+#### Ventajas del modelo relacional
+
+* Integridad referencial explícita mediante claves foráneas.
+* Madurez de SQL y de herramientas de administración.
+* Normalización que evita redundancia en datos altamente relacionados.
+* Transacciones ACID ampliamente probadas.
+* Adecuado cuando las reglas de negocio exigen consistencia estricta entre entidades.
+
+#### Desventajas del modelo relacional para la gestión de gatos
+
+* La ficha completa del gato se reconstruye con múltiples `JOIN`.
+* Las patologías, alergias y alimentos prohibidos requieren tablas adicionales.
+* Cada nuevo atributo variable puede exigir cambios de esquema.
+* La lectura de un perfil completo se vuelve más costosa en complejidad.
+
+#### Ventajas del modelo documental
+
+* La ficha del gato se lee y se escribe como una sola unidad.
+* Los subdocumentos representan naturalmente la alimentación y la salud.
+* Los arreglos permiten personalidad, alimentos prohibidos, alergias y patologías sin tablas intermedias.
+* La validación `$jsonSchema` mantiene la calidad de los datos sin perder flexibilidad.
+* MongoDB Atlas ofrece escalabilidad horizontal y disponibilidad administrada.
+
+#### Desventajas del modelo documental
+
+* Puede existir redundancia si los datos se repiten en muchos documentos.
+* La consistencia entre documentos no es automática; debe gestionarse en la aplicación.
+* Los documentos demasiado grandes pueden afectar el rendimiento.
+* Las consultas analíticas complejas pueden requerir el pipeline de agregación.
+* No siempre reemplaza la integridad referencial de un modelo relacional.
+
+### 2.3 ¿Cuándo conviene SQL/Oracle y cuándo NoSQL/MongoDB en GatoTeca?
+
+**Conviene mantener SQL/Oracle cuando:**
+
+* Se requiere integridad referencial estricta entre socios, ejemplares, multas y pagos.
+* Se ejecutan procesos contables o transaccionales con reglas ACID complejas.
+* El equipo ya tiene experiencia y herramientas Oracle.
+* Se necesitan reportes relacionales y vistas consolidadas.
+* La estructura de los datos es estable y fuertemente normalizada.
+
+**Conviene usar NoSQL/MongoDB cuando:**
+
+* Se necesita leer y escribir la ficha completa de un gato rápidamente.
+* La información de salud, alimentación y personalidad cambia por gato.
+* Se agregan etiquetas, patologías o alimentos prohibidos sin crear tablas nuevas.
+* Se espera un crecimiento horizontal del volumen de fichas.
+* Se requiere un esquema flexible con validación estricta de los campos críticos.
+
+Para GatoTeca, el modelo documental es adecuado para la **gestión de los gatos**, mientras que Oracle sigue siendo una opción sólida para la **operación bibliotecaria, contable y de integridad global** del negocio.
+
+---
+
+## 3. Modelo Documental
+
+### 3.1 Tipos de modelos NoSQL
+
+| Tipo | Característica principal | Ejemplo de uso |
+|---|---|---|
+| Documental | Almacena documentos JSON/BSON con estructura jerárquica. | Fichas de gatos, perfiles, catálogos. |
+| Clave-valor | Asocia una clave con un valor simple o serializado. | Sesiones, caché, preferencias. |
+| Columna ancha | Organiza datos en familias de columnas. | Series temporales, registros de sensores. |
+| Grafo | Representa entidades y relaciones como nodos y aristas. | Redes sociales, recomendaciones, rutas. |
+
+### 3.2 Justificación del modelo documental
+
+Se eligió el modelo documental porque la ficha de un gato es una **unidad natural de lectura y escritura**. En lugar de distribuir la información en tablas de gato, raza, alimentación, salud, alergias y patologías, el documento `gatos` agrupa todo lo necesario para la gestión diaria:
+
+```json
+{
+  "_id": 1,
+  "nombre": "Milo",
+  "raza": "Mestizo",
+  "sexo": "M",
+  "fecha_llegada": "2021-06-10T00:00:00-03:00",
+  "estado_biblioteca": "ACTIVO",
+  "personalidad": ["tranquilo", "sociable", "explorador"],
+  "alimentacion_config": {
+    "porciones_diarias_max": 3,
+    "alimentos_prohibidos": ["chocolate", "cebolla"]
+  },
+  "salud": {
+    "esterilizado": true,
+    "alergias": ["polvo"],
+    "patologias": [
+      {
+        "tipo": "CRONICA",
+        "nombre": "Enfermedad renal leve",
+        "fecha": "2025-01-20T00:00:00-03:00",
+        "estado": "CONTROLADA"
+      }
+    ]
+  }
+}
+```
+
+**Ventajas frente a múltiples tablas con `JOIN`:**
+
+1. Una sola consulta recupera la ficha completa del gato.
+2. No se necesita unir tablas de gato, raza, alimentación, salud, alergias y patologías.
+3. La actualización de la ficha se realiza sobre un único documento.
+4. Los arreglos permiten agregar personalidad, alergias o patologías sin modificar el esquema.
+5. La lectura es más simple de implementar en la aplicación y en el Playground.
+
+**Cuándo sí se usaría una referencia:** si la información de salud se compartiera entre muchos gatos o si las patologías tuvieran un catálogo global muy extenso, podría evaluarse una colección separada. Para el alcance de esta evaluación se prioriza la ficha completa y la simplicidad del modelo.
+
+### 3.3 Esquema oficial con validación `$jsonSchema`
+
+La colección se crea con validación estricta. Los campos obligatorios son `_id`, `nombre`, `raza`, `sexo`, `fecha_llegada`, `estado_biblioteca`, `alimentacion_config` y `salud`.
+
+```javascript
+use('gatoteca_db');
+
+db.gatos.drop();
+
+db.createCollection("gatos", {
+  validator: {
+    $jsonSchema: {
+      bsonType: "object",
+      required: ["_id", "nombre", "raza", "sexo", "fecha_llegada", "estado_biblioteca", "alimentacion_config", "salud"],
+      properties: {
+        _id: { bsonType: "int" },
+        nombre: { bsonType: "string" },
+        raza: { bsonType: "string" },
+        sexo: { enum: ["M", "H"] },
+        fecha_nacimiento: { bsonType: "date" },
+        fecha_llegada: { bsonType: "date" },
+        estado_biblioteca: { enum: ["ACTIVO", "ADOPTADO", "FALLECIDO"] },
+        personalidad: { bsonType: "array", items: { bsonType: "string" } },
+        alimentacion_config: {
+          bsonType: "object",
+          required: ["porciones_diarias_max"],
+          properties: {
+            porciones_diarias_max: { bsonType: "int", minimum: 1, maximum: 5 },
+            alimentos_prohibidos: { bsonType: "array", items: { bsonType: "string" } }
+          }
+        },
+        salud: {
+          bsonType: "object",
+          required: ["esterilizado"],
+          properties: {
+            esterilizado: { bsonType: "bool" },
+            alergias: { bsonType: "array", items: { bsonType: "string" } },
+            patologias: {
+              bsonType: "array",
+              items: {
+                bsonType: "object",
+                required: ["tipo", "nombre", "fecha", "estado"],
+                properties: {
+                  tipo: { enum: ["LESION", "INFECCION", "CRONICA"] },
+                  nombre: { bsonType: "string" },
+                  fecha: { bsonType: "date" },
+                  estado: { enum: ["ACTIVA", "CONTROLADA", "RESUELTA"] }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  validationLevel: "strict",
+  validationAction: "error"
+});
+```
+
+### 3.4 Estructura de la colección `gatos`
+
+| Campo | Tipo | Obligatorio | Ejemplo | Descripción |
+|---|---|---|---|---|
+| `_id` | Int | Sí | `1` | Identificador único e entero del gato. |
+| `nombre` | String | Sí | `"Milo"` | Nombre del gato. |
+| `raza` | String | Sí | `"Mestizo"` | Raza o clasificación. |
+| `sexo` | String | Sí | `"M"` | `M` para macho y `H` para hembra. |
+| `fecha_nacimiento` | Date | No | `new Date("2020-03-15")` | Fecha de nacimiento. |
+| `fecha_llegada` | Date | Sí | `new Date("2021-06-10")` | Fecha de llegada a la biblioteca. |
+| `estado_biblioteca` | String | Sí | `"ACTIVO"` | `ACTIVO`, `ADOPTADO` o `FALLECIDO`. |
+| `personalidad` | Array<String> | No | `["tranquilo", "sociable"]` | Rasgos de comportamiento. |
+| `alimentacion_config` | Object | Sí | `{ ... }` | Configuración de alimentación. |
+| `alimentacion_config.porciones_diarias_max` | Int | Sí | `3` | Entre 1 y 5 porciones. |
+| `alimentacion_config.alimentos_prohibidos` | Array<String> | No | `["chocolate"]` | Alimentos que no debe consumir. |
+| `salud` | Object | Sí | `{ ... }` | Información de salud. |
+| `salud.esterilizado` | Bool | Sí | `true` | Indica si está esterilizado. |
+| `salud.alergias` | Array<String> | No | `["polvo"]` | Alergias conocidas. |
+| `salud.patologias` | Array<Object> | No | `[{ ... }]` | Patologías registradas. |
+| `salud.patologias.tipo` | String | Sí | `"CRONICA"` | `LESION`, `INFECCION` o `CRONICA`. |
+| `salud.patologias.nombre` | String | Sí | `"Enfermedad renal leve"` | Nombre de la patología. |
+| `salud.patologias.fecha` | Date | Sí | `new Date("2025-01-20")` | Fecha de registro. |
+| `salud.patologias.estado` | String | Sí | `"CONTROLADA"` | `ACTIVA`, `CONTROLADA` o `RESUELTA`. |
+
+### 3.5 Decisiones de diseño
+
+* **Embebir en lugar de referenciar:** la alimentación, la salud y la personalidad se guardan dentro de la ficha del gato para evitar `JOIN`.
+* **Arreglo de personalidad:** permite consultas con `$in`, `$all` y `$nin`, y facilita campañas de adopción.
+* **Subdocumento de alimentación:** agrupa las porciones máximas y los alimentos prohibidos.
+* **Subdocumento de salud:** agrupa esterilización, alergias y patologías.
+* **Arreglo de patologías:** cada patología es un subdocumento con tipo, nombre, fecha y estado.
+* **`_id` entero:** el esquema oficial exige `int`, por lo que los documentos se insertan con identificadores explícitos.
+* **Validación estricta:** `validationAction: "error"` rechaza documentos que no cumplan el esquema.
+
+---
+
+## 4. Operaciones CRUD con Pruebas
+
+Las pruebas se ejecutan en MongoDB Playground desde VS Code. El orden es:
+
+1. `scripts/01_primer_insert.mongodb.js`: crea la colección con el validador, inserta a Milo (`_id: 1`) y se captura la evidencia.
+2. `scripts/02_gatoteca_crud_completo.mongodb.js`: vuelve a crear la colección y ejecuta el CRUD completo.
+
+### 4.1 CREATE
+
+#### Creación del esquema e inserción inicial
+
+```js
+use('gatoteca_db');
+
+db.gatos.drop();
+
+db.createCollection("gatos", {
+  validator: {
+    $jsonSchema: {
+      // Esquema oficial completo
+    }
+  },
+  validationLevel: "strict",
+  validationAction: "error"
+});
+
+db.gatos.insertOne({
+  _id: 1,
+  nombre: 'Milo',
+  raza: 'Mestizo',
+  sexo: 'M',
+  fecha_nacimiento: new Date('2020-03-15T00:00:00-03:00'),
+  fecha_llegada: new Date('2021-06-10T00:00:00-03:00'),
+  estado_biblioteca: 'ACTIVO',
+  personalidad: ['tranquilo', 'sociable', 'explorador'],
+  alimentacion_config: {
+    porciones_diarias_max: 3,
+    alimentos_prohibidos: ['chocolate', 'cebolla']
+  },
+  salud: {
+    esterilizado: true,
+    alergias: ['polvo'],
+    patologias: [
+      {
+        tipo: 'CRONICA',
+        nombre: 'Enfermedad renal leve',
+        fecha: new Date('2025-01-20T00:00:00-03:00'),
+        estado: 'CONTROLADA'
+      }
+    ]
+  }
+});
+```
+
+**Resultado esperado:** `acknowledged: true` e `insertedId: 1`.
+
+> **Captura pendiente:** guardar como `docs/capturas/EA3_01_insert_one.png`.
+
+![Inserción inicial de Milo](capturas/EA3_01_insert_one.png)
+
+#### Lote de 10 documentos
+
+El script 02 ejecuta un `insertOne()` y un `insertMany()` con 9 gatos adicionales. Los estados, razas, sexos, edades, alimentación, personalidad y salud son variados para cubrir todas las consultas.
+
+**Resultado esperado:** 10 documentos en la colección.
+
+> **Captura pendiente:** guardar como `docs/capturas/EA3_02_insert_many.png`.
+
+![Inserción del lote de gatos](capturas/EA3_02_insert_many.png)
+
+### 4.2 READ
+
+#### Rangos numéricos
+
+```js
+db.gatos.find({
+  'alimentacion_config.porciones_diarias_max': { $gte: 3, $lte: 4 }
+});
+
+db.gatos.find({
+  _id: { $gte: 2, $lte: 5 }
+});
+```
+
+**Resultados esperados:**
+
+* Porciones entre 3 y 4: `_id` 1, 2, 3, 5, 8 y 9.
+* `_id` entre 2 y 5: `_id` 2, 3, 4 y 5.
+
+#### Operadores sobre arreglos
+
+```js
+db.gatos.find({ personalidad: { $in: ['sociable', 'jugueton'] } });
+db.gatos.find({ personalidad: { $all: ['tranquilo', 'sociable'] } });
+db.gatos.find({ personalidad: { $nin: ['sociable', 'jugueton'] } });
+```
+
+**Resultados esperados:**
+
+* `$in`: `_id` 1, 3, 7 y 8.
+* `$all`: `_id` 1 (Milo).
+* `$nin`: `_id` 2, 4, 5, 6, 9 y 10.
+
+#### Notación punto sobre subdocumentos y arreglos
+
+```js
+db.gatos.find({
+  'alimentacion_config.alimentos_prohibidos': 'chocolate'
+});
+
+db.gatos.find({
+  'salud.patologias.estado': 'ACTIVA'
+});
+```
+
+**Resultados esperados:**
+
+* Alimentos prohibidos con chocolate: `_id` 1 y 8.
+* Patologías activas: `_id` 6 (Cleo).
+
+#### Operador lógico `$or`
+
+```js
+db.gatos.find({
+  $or: [
+    { estado_biblioteca: 'ACTIVO' },
+    { 'salud.esterilizado': false }
+  ]
+});
+```
+
+**Resultado esperado:** `_id` 1, 2, 4, 5, 7 y 10.
+
+#### Proyección, ordenamiento y límite
+
+```js
+db.gatos.find(
+  {},
+  {
+    _id: 0,
+    nombre: 1,
+    raza: 1,
+    estado_biblioteca: 1,
+    'alimentacion_config.porciones_diarias_max': 1
+  }
+).sort({ 'alimentacion_config.porciones_diarias_max': -1, nombre: 1 }).limit(5);
+```
+
+**Resultado esperado:** los 5 gatos con mayor cantidad de porciones diarias, sin el campo `_id`: Kiara, Nala, Luna, Simba y Bella.
+
+#### `distinct()`
+
+```js
+db.gatos.distinct('estado_biblioteca');
+db.gatos.distinct('raza');
+```
+
+**Resultados esperados:**
+
+* Estados: `ACTIVO`, `ADOPTADO` y `FALLECIDO`.
+* Razas: `Mestizo`, `Siamés`, `Naranja`, `Bengalí`, `Persa` y `Angora`.
+
+> **Captura pendiente:** guardar como `docs/capturas/EA3_03_reads.png`.
+
+![Consultas de lectura](capturas/EA3_03_reads.png)
+
+### 4.3 UPDATE
+
+#### `updateOne()` con `$set` e `$inc`
+
+```js
+db.gatos.updateOne(
+  { _id: 5 },
+  {
+    $set: { estado_biblioteca: 'ADOPTADO' },
+    $inc: { 'alimentacion_config.porciones_diarias_max': 1 }
+  }
+);
+```
+
+**Resultado esperado:** `matchedCount: 1`, `modifiedCount: 1`. Simba pasa a `ADOPTADO` y sube de 4 a 5 porciones diarias.
+
+#### `updateMany()` con `$set` y `$push`
+
+```js
+db.gatos.updateMany(
+  { personalidad: 'sociable' },
+  {
+    $set: { 'salud.esterilizado': true },
+    $push: { personalidad: 'campana_adopcion_2026' }
+  }
+);
+```
+
+**Resultado esperado:** 4 documentos modificados (`_id` 1, 3, 7 y 8), todos con la nueva etiqueta `campana_adopcion_2026` y esterilización confirmada.
+
+> **Captura pendiente:** guardar como `docs/capturas/EA3_04_updates.png`.
+
+![Actualizaciones](capturas/EA3_04_updates.png)
+
+### 4.4 DELETE
+
+#### `deleteOne()`
+
+```js
+db.gatos.deleteOne({ _id: 9 });
+```
+
+**Resultado esperado:** `deletedCount: 1`. Se elimina Rocky, fallecido.
+
+#### `deleteMany()` con condición de negocio
+
+```js
+db.gatos.deleteMany({
+  estado_biblioteca: 'ADOPTADO',
+  'salud.patologias': { $size: 0 }
+});
+```
+
+**Resultado esperado:** 3 documentos eliminados (`_id` 3, 5 y 8), correspondientes a gatos adoptados sin patologías registradas.
+
+> **Captura pendiente:** guardar como `docs/capturas/EA3_05_deletes.png`.
+
+![Eliminaciones](capturas/EA3_05_deletes.png)
+
+### 4.5 Resumen de resultados
+
+| Operación | Cantidad esperada | Evidencia |
+|---|---:|---|
+| Creación de colección con validador | 1 | Captura 01 |
+| `insertOne()` inicial | 1 | Captura 01 |
+| `insertOne()` + `insertMany()` del script 02 | 10 | Captura 02 |
+| Consultas de lectura | 8 bloques | Captura 03 |
+| `updateOne()` | 1 modificado | Captura 04 |
+| `updateMany()` | 4 modificados | Captura 04 |
+| `deleteOne()` | 1 eliminado | Captura 05 |
+| `deleteMany()` | 3 eliminados | Captura 05 |
+| Documentos finales | 6 | Captura final |
+
+### 4.6 Desafíos técnicos
+
+1. **Validación estricta:** `validationAction: "error"` rechaza documentos con campos obligatorios faltantes, tipos incorrectos o enums inválidos.
+2. **`_id` entero:** el esquema exige `bsonType: "int"`, por lo que no se usa el ObjectId automático de MongoDB.
+3. **Fechas nativas:** se utilizó `new Date(...)` con zona horaria `-03:00` para evitar ambigüedades.
+4. **Consultas sobre arreglos:** fue necesario distinguir entre `$in` (al menos un valor), `$all` (todos los valores) y `$nin` (ninguno de los valores).
+5. **Notación punto:** permitió consultar campos internos de subdocumentos y de arreglos de subdocumentos sin usar `$elemMatch`.
+6. **Arreglos anidados:** `salud.patologias` es un arreglo de subdocumentos con campos obligatorios y enums propios.
+7. **Reproducibilidad:** ambos scripts eliminan y recrean la colección para aplicar el validador y dejar resultados estables.
+8. **Orden de ejecución:** el script 01 debe ejecutarse y capturarse antes del 02, porque el 02 reinicia la colección.
+9. **Credenciales:** la URI real se mantiene en `.env`, fuera del repositorio, y `.env.example` solo contiene la plantilla.
+
+---
+
+## 5. Conclusión
+
+### 5.1 Resumen
+
+La EP3 implementó con éxito un modelo documental validado en MongoDB Atlas para la gestión de los gatos de GatoTeca. La colección `gatos` integra campos simples, subdocumentos y arreglos, lo que permite representar la ficha completa sin depender de múltiples tablas ni de `JOIN`.
+
+Se ejecutaron las cuatro operaciones CRUD, se validaron consultas con rangos, operadores de arreglos, notación punto, `$or`, proyección, ordenamiento, límite y `distinct`, y se documentaron los resultados esperados y las capturas de evidencia.
+
+### 5.2 Aporte de valor al negocio
+
+* **Gestión centralizada:** toda la información del gato se obtiene en una sola lectura.
+* **Menos complejidad:** se eliminan uniones y tablas intermedias para la ficha del gato.
+* **Flexibilidad controlada:** la personalidad, los alimentos prohibidos y las patologías se agregan sin cambios de esquema, pero con validación estricta.
+* **Calidad de datos:** `$jsonSchema` impide documentos incompletos o con valores fuera de rango.
+* **Escalabilidad:** MongoDB Atlas permite crecer horizontalmente según la demanda.
+* **Trazabilidad:** la ficha conserva el historial de salud y el contexto de llegada del gato.
+
+### 5.3 Mejoras futuras
+
+1. Incorporar índices sobre `nombre`, `raza`, `estado_biblioteca` y `salud.esterilizado`.
+2. Agregar una colección de adopciones con referencias a los gatos.
+3. Implementar transacciones para adopciones y cambios de estado.
+4. Desarrollar un pipeline de agregación para reportes de salud y alimentación.
+5. Integrar una API REST o GraphQL para que la aplicación consuma la base.
+6. Definir políticas de retención y archivado de fichas históricas.
+7. Automatizar respaldos y monitoreo en MongoDB Atlas.
+8. Incorporar auditoría de cambios de estado y patologías.
+
+---
+
+## 6. Anexos
+
+### 6.1 Scripts
+
+* Primer insert y creación del esquema: [`../scripts/01_primer_insert.mongodb.js`](../scripts/01_primer_insert.mongodb.js)
+* CRUD completo: [`../scripts/02_gatoteca_crud_completo.mongodb.js`](../scripts/02_gatoteca_crud_completo.mongodb.js)
+
+### 6.2 Esquema JSON
+
+* Documento de referencia: [`../anexos/esquema_gato.json`](../anexos/esquema_gato.json)
+
+### 6.3 Capturas
+
+Las evidencias deben guardarse en `docs/capturas/` con los nombres sugeridos:
+
+* `EA3_01_insert_one.png`
+* `EA3_02_insert_many.png`
+* `EA3_03_reads.png`
+* `EA3_04_updates.png`
+* `EA3_05_deletes.png`
+* `EA3_06_final.png`
+
+### 6.4 Guion de defensa
+
+* [`Guion_Defensa_Oral.md`](Guion_Defensa_Oral.md)

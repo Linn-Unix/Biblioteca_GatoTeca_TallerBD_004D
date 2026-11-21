@@ -1,15 +1,15 @@
-# GatoTeca - Sistema de Gestion de Biblioteca y Cafe de Gatos
+# GatoTeca - Sistema de Gestión de Biblioteca y Café de Gatos
 
-Este repositorio contiene la implementacion en Oracle SQL y PL/SQL para la base de datos de GatoTeca, un sistema de gestion para un establecimiento que combina el prestamo de libros con un espacio de convivencia y alimentacion de gatos.
+Repositorio de la asignatura **Taller de Base de Datos (BDY1103)**. Reúne la implementación relacional en Oracle SQL/PL/SQL de la Evaluación Parcial 2 y el diseño e implementación NoSQL en MongoDB Atlas de la Evaluación Parcial 3.
 
-El sistema esta modelado en 3FN y cuenta con objetos procedurales encargados de la logica transaccional, automatizacion de multas, validacion de horarios y generacion de reportes.
+GatoTeca es un establecimiento que combina el préstamo de libros con un espacio de convivencia y alimentación de gatos. La EP3 modela la **gestión de los gatos de la biblioteca** en una colección documental única llamada `gatos`, dentro de la base de datos `gatoteca_db`.
 
 ---
 
-## Informacion del Proyecto
+## Información del Proyecto
 
 * **Asignatura:** Taller de Base de Datos (BDY1103)
-* **Seccion:** 004D
+* **Sección:** 004D
 * **Docente:** Carlos Orellana
 * **Integrantes:**
   * Aolani Caiguan
@@ -19,8 +19,16 @@ El sistema esta modelado en 3FN y cuenta con objetos procedurales encargados de 
 
 ---
 
-## Tecnologias Utilizadas
+## Tecnologías Utilizadas
 
+### Evaluación Parcial 3 (NoSQL)
+* MongoDB Atlas
+* MongoDB for VS Code
+* MongoDB Playground (`.mongodb.js`)
+* Validación de esquema con `$jsonSchema`
+* Git y GitHub
+
+### Evaluación Parcial 2 (Relacional)
 * Oracle Database 19c / 21c
 * SQL / PL/SQL
 * Oracle SQL Developer
@@ -28,92 +36,295 @@ El sistema esta modelado en 3FN y cuenta con objetos procedurales encargados de 
 
 ---
 
-## Estructura de la Base de Datos
+## Estructura del Repositorio
 
-La base de datos consta de 14 tablas divididas entre entidades transaccionales y de referencia:
-
-* **Transaccionales:** PRESTAMO, MULTA, ALIMENTACION, EJEMPLAR.
-* **Referenciales:** LIBRO, AUTOR, LIBRO_AUTOR, EDITORIAL, CATEGORIA, SOCIO, EMPLEADO, GATO, RAZA, ALIMENTO.
-
----
-
-## Componentes PL/SQL Implementados
-
-### 1. Funciones (`FN_`)
-* `fn_dias_atraso(p_id_prestamo)`: Calcula los dias transcurridos respecto a la fecha estimada de devolucion.
-* `fn_calcular_multa(p_id_prestamo)`: Retorna el monto a cobrar por atraso ($500 por dia).
-* `fn_total_alimentacion(p_id_alimentacion)`: Calcula el costo total de la compra de alimento segun la cantidad de porciones y tarifa.
-* `fn_total_multas_pendientes()`: Retorna la suma global de multas impagas registradas en el sistema.
-
-### 2. Procedimientos (`SP_`)
-* `sp_generar_multas_masivo`: Proceso diario que evalua los prestamos activos con retraso y registra o actualiza sus multas de forma masiva.
-* `sp_reporte_gestion(p_fecha_inicio, p_fecha_fin)`: Genera en consola de salida informes sobre prestamos vencidos, morosidad por socio, recaudacion por gato y libros mas prestados.
-
-### 3. Paquetes (`PKG_`)
-* `pkg_prestamos`:
-  * `registrar_prestamo`: Valida existencia de entidades y registra la salida del libro.
-  * `registrar_devolucion`: Cierra el prestamo, calcula dias de mora y actualiza el estado del ejemplar.
-  * `prestamos_activos_socio`: Consulta el total de libros en posesion de un socio.
-* `pkg_gatos`:
-  * `registrar_alimentacion`: Valida cantidad permitida (1 a 5 porciones) y registra el evento.
-  * `recaudacion_gato`: Retorna el monto total reunido por las alimentaciones de un gato especifico.
-
-### 4. Triggers (`TRG_`)
-* `trg_horario_prestamo` (BEFORE INSERT - Sentencia): Impide el registro de prestamos fuera del horario comercial (Lunes a Sabado, 09:00 a 20:00).
-* `trg_valida_ejemplar_disponible` (BEFORE INSERT - Fila): Verifica que el ejemplar solicitado este en estado `DISPONIBLE`.
-* `trg_estado_ejemplar` (AFTER INSERT/UPDATE - Fila): Actualiza automaticamente el estado del ejemplar a `PRESTADO` o `DISPONIBLE`.
-* `trg_multa_devolucion` (AFTER UPDATE - Fila): Genera o recalcula la multa al momento de entregar un libro con atraso sin incurrir en error de tabla mutante (ORA-04091).
-
----
-
-## Reglas de Negocio Clave
-
-1. La duracion estandar de un prestamo es de 7 dias corridos.
-2. Un ejemplar en estado `PRESTADO`, `DANADO` o `PERDIDO` no puede ser asignado a un nuevo prestamo.
-3. La multa fija por atraso es de $500 diarios.
-4. Las compras de alimento para gatos deben estar entre 1 y 5 porciones por registro y siempre son supervisadas por un empleado.
-5. Los registros de prestamos estan bloqueados los domingos y fuera del rango de 09:00 a 20:00 hrs.
-
----
-
-## Guia de Instalacion y Ejecucion
-
-1. **Creacion de Esquema:**
-   Ejecutar el script DDL de creacion de tablas e insercion de datos de prueba (`Anexo A` del informe).
-
-2. **Compilacion de Objetos:**
-   Ejecutar el script PL/SQL (`Anexo B`) en el siguiente orden para evitar conflictos de dependencia:
-   * Funciones
-   * Procedimientos
-   * Especificaciones de Packages
-   * Cuerpos de Packages (Package Bodies)
-   * Triggers
-
-3. **Pruebas de Funcionamiento:**
-
-```sql
-SET SERVEROUTPUT ON;
-
--- Registrar un prestamo
-EXEC pkg_prestamos.registrar_prestamo(p_id_socio => 2, p_id_ejemplar => 2, p_id_empleado => 3);
-
--- Proceso masivo de revision de multas
-EXEC sp_generar_multas_masivo;
-
--- Registrar devolucion de un prestamo
-EXEC pkg_prestamos.registrar_devolucion(p_id_prestamo => 12);
-
--- Registrar alimentacion de un gato
-EXEC pkg_gatos.registrar_alimentacion(p_id_socio => 4, p_id_gato => 6, p_id_alimento => 5, p_id_empleado => 2, p_cantidad => 2);
-
--- Generar reporte de gestion entre fechas
-EXEC sp_reporte_gestion(SYSDATE - 60, SYSDATE);
+```text
+.
+├── scripts/
+│   ├── 01_primer_insert.mongodb.js
+│   └── 02_gatoteca_crud_completo.mongodb.js
+├── anexos/
+│   ├── esquema_gato.json
+│   └── pruebas.sql
+├── docs/
+│   ├── Informe_GatoTeca_EA3.md
+│   ├── Guion_Defensa_Oral.md
+│   ├── Informe_GatoTeca_004D.md
+│   └── capturas/
+├── database/
+│   ├── 01_gatoteca_init.sql
+│   ├── 02_objetos_apoyo.sql
+│   └── creacion_usuarios.sql
+├── packages/
+│   └── pkg_gatoteca.sql
+├── triggers/
+│   └── tgr_gatoteca.sql
+├── .env.example
+├── .gitignore
+└── README.md
 ```
 
 ---
 
-## Consideraciones Adicionales
+## Caso de Negocio EP3
 
-* Si requiere ejecutar pruebas de insercion fuera del horario de atencion permitido por la regla de negocio, desactive temporalmente el trigger de horario:
-  ```sql
-  ALTER TRIGGER trg_horario_prestamo DISABLE;
+La biblioteca necesita administrar la ficha de cada gato que vive o ha vivido en el espacio de convivencia. Cada documento debe conservar, en una sola unidad:
+
+* La identificación del gato: `_id`, nombre, raza y sexo.
+* Las fechas relevantes: nacimiento y llegada a la biblioteca.
+* El estado dentro de la biblioteca: activo, adoptado o fallecido.
+* La personalidad y las preferencias de convivencia.
+* La configuración de alimentación: porciones diarias máximas y alimentos prohibidos.
+* La información de salud: esterilización, alergias y patologías.
+
+### Colección única
+
+```text
+Base de datos: gatoteca_db
+Colección:     gatos
+Validación:    $jsonSchema estricta (validationLevel: "strict")
+```
+
+### Esquema oficial
+
+La colección se crea con el siguiente validador al inicio de ambos scripts:
+
+```javascript
+db.createCollection("gatos", {
+  validator: {
+    $jsonSchema: {
+      bsonType: "object",
+      required: ["_id", "nombre", "raza", "sexo", "fecha_llegada", "estado_biblioteca", "alimentacion_config", "salud"],
+      properties: {
+        _id: { bsonType: "int" },
+        nombre: { bsonType: "string" },
+        raza: { bsonType: "string" },
+        sexo: { enum: ["M", "H"] },
+        fecha_nacimiento: { bsonType: "date" },
+        fecha_llegada: { bsonType: "date" },
+        estado_biblioteca: { enum: ["ACTIVO", "ADOPTADO", "FALLECIDO"] },
+        personalidad: { bsonType: "array", items: { bsonType: "string" } },
+        alimentacion_config: {
+          bsonType: "object",
+          required: ["porciones_diarias_max"],
+          properties: {
+            porciones_diarias_max: { bsonType: "int", minimum: 1, maximum: 5 },
+            alimentos_prohibidos: { bsonType: "array", items: { bsonType: "string" } }
+          }
+        },
+        salud: {
+          bsonType: "object",
+          required: ["esterilizado"],
+          properties: {
+            esterilizado: { bsonType: "bool" },
+            alergias: { bsonType: "array", items: { bsonType: "string" } },
+            patologias: {
+              bsonType: "array",
+              items: {
+                bsonType: "object",
+                required: ["tipo", "nombre", "fecha", "estado"],
+                properties: {
+                  tipo: { enum: ["LESION", "INFECCION", "CRONICA"] },
+                  nombre: { bsonType: "string" },
+                  fecha: { bsonType: "date" },
+                  estado: { enum: ["ACTIVA", "CONTROLADA", "RESUELTA"] }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  validationLevel: "strict",
+  validationAction: "error"
+});
+```
+
+### Campos del documento
+
+| Campo | Tipo | Obligatorio | Ejemplo |
+|---|---|---|---|
+| `_id` | Int | Sí | `1` |
+| `nombre` | String | Sí | `"Milo"` |
+| `raza` | String | Sí | `"Mestizo"` |
+| `sexo` | String | Sí | `"M"` o `"H"` |
+| `fecha_nacimiento` | Date | No | `new Date("2020-03-15")` |
+| `fecha_llegada` | Date | Sí | `new Date("2021-06-10")` |
+| `estado_biblioteca` | String | Sí | `"ACTIVO"`, `"ADOPTADO"`, `"FALLECIDO"` |
+| `personalidad` | Array<String> | No | `["tranquilo", "sociable"]` |
+| `alimentacion_config` | Object | Sí | `{ porciones_diarias_max, alimentos_prohibidos }` |
+| `alimentacion_config.porciones_diarias_max` | Int | Sí | `3` (entre 1 y 5) |
+| `alimentacion_config.alimentos_prohibidos` | Array<String> | No | `["chocolate", "cebolla"]` |
+| `salud` | Object | Sí | `{ esterilizado, alergias, patologias }` |
+| `salud.esterilizado` | Bool | Sí | `true` |
+| `salud.alergias` | Array<String> | No | `["polvo"]` |
+| `salud.patologias` | Array<Object> | No | `[{ tipo, nombre, fecha, estado }]` |
+
+El documento de referencia para la defensa oral está en `anexos/esquema_gato.json`.
+
+---
+
+## Conexión a MongoDB Atlas desde VS Code
+
+### 1. Preparar el clúster en Atlas
+
+1. Crear una cuenta y un clúster gratuito en [MongoDB Atlas](https://www.mongodb.com/atlas).
+2. Crear un usuario de base de datos con permisos de lectura y escritura.
+3. Configurar `Network Access` con la IP del equipo o, para pruebas acotadas, `0.0.0.0/0`.
+4. Obtener la cadena de conexión del tipo `mongodb+srv://...`.
+
+La cadena debe incluir el nombre de la base de datos:
+
+```text
+mongodb+srv://<usuario>:<password>@<cluster>.mongodb.net/gatoteca_db
+```
+
+### 2. Instalar la extensión en VS Code
+
+1. Abrir VS Code.
+2. Ir a la vista de extensiones.
+3. Buscar e instalar **MongoDB for VS Code**.
+4. Abrir la vista **MongoDB** en la barra lateral.
+5. Seleccionar **Add Connection** o ejecutar en la paleta de comandos:
+
+```text
+MongoDB: Connect with Connection String
+```
+
+6. Pegar la cadena `mongodb+srv://...` y confirmar la conexión.
+7. Verificar que aparezcan la base de datos `gatoteca_db` y la colección `gatos`.
+
+### 3. Variables de entorno
+
+El archivo `.env.example` documenta la variable esperada:
+
+```env
+MONGODB_URI=mongodb+srv://<usuario>:<password>@<cluster>.mongodb.net/gatoteca_db
+```
+
+Crear una copia local llamada `.env` y completar las credenciales reales. El archivo `.env` está incluido en `.gitignore` y **no debe subirse al repositorio**. La extensión de VS Code administra su propia conexión; `.env` queda como plantilla para herramientas locales o scripts Node que consuman la URI.
+
+---
+
+## Orden de Ejecución de los Scripts
+
+El orden es obligatorio para que las capturas y los resultados sean coherentes:
+
+### Paso 1: ejecutar y capturar el script 01
+
+1. Abrir `scripts/01_primer_insert.mongodb.js`.
+2. Verificar que la conexión activa apunte a `gatoteca_db`.
+3. Presionar **Run** o **Play** en el Playground.
+4. Comprobar la creación de la colección `gatos` con validación estricta y la inserción de `Milo` (`_id: 1`).
+5. Guardar la captura en `docs/capturas/`, por ejemplo `EA3_01_insert_one.png`.
+
+> **Importante:** ejecutar y capturar el script 01 **antes** de correr el script 02, porque el script 02 vuelve a eliminar y crear la colección `gatos` para que el CRUD completo sea reproducible. Si se ejecuta primero el 02, el primer documento se elimina y se pierde la evidencia de la primera inserción.
+
+### Paso 2: ejecutar y capturar el script 02
+
+1. Abrir `scripts/02_gatoteca_crud_completo.mongodb.js`.
+2. Presionar **Run** o **Play**.
+3. El script:
+   * Elimina y recrea la colección con el validador oficial.
+   * Inserta 1 gato con `insertOne()` y 9 con `insertMany()` (10 en total).
+   * Ejecuta las consultas de lectura.
+   * Aplica las actualizaciones.
+   * Elimina un gato puntual y un lote de gatos adoptados sin patologías.
+   * Muestra el conteo y los documentos finales.
+4. Guardar las capturas de cada bloque en `docs/capturas/`.
+
+### Paso 3: verificar desde la extensión
+
+1. Abrir la vista **MongoDB**.
+2. Refrescar `gatoteca_db` → `gatos`.
+3. Revisar los documentos finales y el resultado de las consultas.
+
+---
+
+## Operaciones Incluidas en el Script 02
+
+### CREATE
+* `insertOne()` para el primer gato (`Milo`, `_id: 1`).
+* `insertMany()` para un lote de 9 gatos con estados, razas, sexos, edades, alimentación, personalidad y salud variadas.
+
+### READ
+* Rangos numéricos con `$gte` y `$lte` sobre `alimentacion_config.porciones_diarias_max` y `_id`.
+* Operadores de arreglos `$in`, `$all` y `$nin` sobre `personalidad`.
+* Notación punto sobre subdocumentos y arreglos: `alimentacion_config.alimentos_prohibidos` y `salud.patologias.estado`.
+* Operador lógico `$or`.
+* Proyección con `_id: 0`, `sort()` y `limit()`.
+* `distinct()` sobre `estado_biblioteca` y `raza`.
+
+### UPDATE
+* `updateOne()` con `$set` para cambiar `estado_biblioteca` y `$inc` para aumentar `porciones_diarias_max`.
+* `updateMany()` con `$set` y `$push` para confirmar esterilización y agregar una etiqueta de campaña a la personalidad.
+
+### DELETE
+* `deleteOne()` por `_id`.
+* `deleteMany()` para gatos adoptados sin patologías registradas.
+
+---
+
+## Documentación de la EP3
+
+* Informe: `docs/Informe_GatoTeca_EA3.md`
+* Guion de defensa oral: `docs/Guion_Defensa_Oral.md`
+* Esquema JSON: `anexos/esquema_gato.json`
+* Capturas: `docs/capturas/`
+
+---
+
+## Evaluación Parcial 2: Oracle SQL y PL/SQL
+
+El repositorio conserva la implementación relacional de GatoTeca, modelada en 3FN. La base consta de 14 tablas:
+
+* **Transaccionales:** `PRESTAMO`, `MULTA`, `ALIMENTACION`, `EJEMPLAR`.
+* **Referenciales:** `LIBRO`, `AUTOR`, `LIBRO_AUTOR`, `EDITORIAL`, `CATEGORIA`, `SOCIO`, `EMPLEADO`, `GATO`, `RAZA`, `ALIMENTO`.
+
+### Componentes implementados
+
+#### Funciones (`FN_`)
+* `fn_dias_atraso(p_id_prestamo)`: calcula los días transcurridos respecto de la fecha estimada de devolución.
+* `fn_calcular_multa(p_id_prestamo)`: retorna el monto por atraso ($500 por día).
+* `fn_total_alimentacion(p_id_alimentacion)`: calcula el costo de una compra de alimento.
+* `fn_total_multas_pendientes()`: suma las multas impagas.
+
+#### Procedimientos (`SP_`)
+* `sp_generar_multas_masivo`: evalúa préstamos activos con retraso y registra o actualiza multas.
+* `sp_reporte_gestion(p_fecha_inicio, p_fecha_fin)`: genera reportes de préstamos vencidos, morosidad, recaudación y libros más prestados.
+
+#### Paquetes (`PKG_`)
+* `pkg_prestamos`: registro de préstamos, devoluciones y consulta de préstamos activos por socio.
+* `pkg_gatos`: registro de alimentación y recaudación por gato.
+
+#### Triggers (`TRG_`)
+* `trg_horario_prestamo`: bloquea préstamos fuera del horario comercial.
+* `trg_valida_ejemplar_disponible`: verifica que el ejemplar esté disponible.
+* `trg_estado_ejemplar`: actualiza el estado del ejemplar al prestar o devolver.
+* `trg_multa_devolucion`: genera o recalcula la multa al registrar una devolución atrasada.
+
+### Instalación y pruebas EP2
+
+1. Ejecutar `database/01_gatoteca_init.sql` para crear el esquema y los datos de prueba.
+2. Ejecutar `database/02_objetos_apoyo.sql` y los scripts de `packages/` y `triggers/`.
+3. Ejecutar `anexos/pruebas.sql` para validar el comportamiento de funciones, procedimientos, paquetes y triggers.
+
+---
+
+## Reglas de Negocio Clave de la EP2
+
+1. La duración estándar de un préstamo es de 7 días corridos.
+2. Un ejemplar en estado `PRESTADO`, `DANADO` o `PERDIDO` no puede asignarse a un nuevo préstamo.
+3. La multa fija por atraso es de $500 diarios.
+4. Las compras de alimento para gatos deben estar entre 1 y 5 porciones y son supervisadas por un empleado.
+5. Los préstamos se bloquean los domingos y fuera del rango de 09:00 a 20:00 horas.
+
+---
+
+## Notas de Seguridad
+
+* No subir `.env` ni credenciales reales al repositorio.
+* Usar `.env.example` como plantilla.
+* Restringir el acceso de red del clúster de Atlas a las IP necesarias.
+* Las capturas deben mostrar resultados, no cadenas de conexión ni contraseñas.
