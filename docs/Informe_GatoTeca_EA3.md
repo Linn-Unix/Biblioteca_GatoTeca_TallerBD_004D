@@ -46,7 +46,7 @@ El alcance de la EP3 incluye:
 
 * Crear la base de datos `gatoteca_db` en MongoDB Atlas.
 * Crear la colección `gatos` con validación `$jsonSchema` estricta.
-* Insertar un documento inicial de prueba y un lote de 10 gatos para el CRUD.
+* Insertar un documento inicial de prueba y un lote de 12 gatos para el CRUD.
 * Ejecutar operaciones de creación, lectura, actualización y eliminación.
 * Consultar arreglos, subdocumentos y arreglos de subdocumentos.
 * Documentar el modelo, las decisiones de diseño, las pruebas y los desafíos técnicos.
@@ -156,7 +156,7 @@ Se eligió el modelo documental porque la ficha de un gato es una **unidad natur
 ```json
 {
   "_id": 1,
-  "nombre": "Milo",
+  "nombre": "Nana",
   "raza": "Mestizo",
   "sexo": "M",
   "fecha_llegada": "2021-06-10T00:00:00-03:00",
@@ -260,7 +260,7 @@ db.createCollection("gatos", {
 | Campo | Tipo | Obligatorio | Ejemplo | Descripción |
 |---|---|---|---|---|
 | `_id` | Int | Sí | `1` | Identificador único e entero del gato. |
-| `nombre` | String | Sí | `"Milo"` | Nombre del gato. |
+| `nombre` | String | Sí | `"Nana"` | Nombre del gato. |
 | `raza` | String | Sí | `"Mestizo"` | Raza o clasificación. |
 | `sexo` | String | Sí | `"M"` | `M` para macho y `H` para hembra. |
 | `fecha_nacimiento` | Date | No | `new Date("2020-03-15")` | Fecha de nacimiento. |
@@ -295,7 +295,7 @@ db.createCollection("gatos", {
 
 Las pruebas se ejecutan en MongoDB Playground desde VS Code. El orden es:
 
-1. `scripts/01_primer_insert.mongodb.js`: crea la colección con el validador, inserta a Milo (`_id: 1`) y se captura la evidencia.
+1. `scripts/01_primer_insert.mongodb.js`: crea la colección con el validador, inserta a Nana (`_id: 1`) y se captura la evidencia.
 2. `scripts/02_gatoteca_crud_completo.mongodb.js`: vuelve a crear la colección y ejecuta el CRUD completo.
 
 ### 4.1 CREATE
@@ -319,7 +319,7 @@ db.createCollection("gatos", {
 
 db.gatos.insertOne({
   _id: 1,
-  nombre: 'Milo',
+  nombre: 'Nana',
   raza: 'Mestizo',
   sexo: 'M',
   fecha_nacimiento: new Date('2020-03-15T00:00:00-03:00'),
@@ -349,17 +349,17 @@ db.gatos.insertOne({
 
 > **Captura pendiente:** guardar como `capturas/EA3_01_primer_insert.png`.
 
-![Ejecución del script 01: creación con validación e inserción de Milo](capturas/EA3_01_primer_insert.png)
+![Ejecución del script 01: creación con validación e inserción de Nana](capturas/EA3_01_primer_insert.png)
 
-#### Lote de 10 documentos
+#### Lote de 12 documentos
 
-El script 02 ejecuta un `insertOne()` y un `insertMany()` con 9 gatos adicionales. Los estados, razas, sexos, edades, alimentación, personalidad y salud son variados para cubrir todas las consultas.
+El script 02 ejecuta un `insertOne()` y un `insertMany()` con 11 gatos adicionales. Los estados, razas, sexos, edades, alimentación, personalidad y salud son variados para cubrir todas las consultas.
 
-**Resultado esperado:** 10 documentos en la colección.
+**Resultado esperado:** 12 documentos en la colección.
 
 > **Captura pendiente:** guardar como `capturas/EA3_03_crud_create.png`.
 
-![Bloque CREATE: carga de los 10 gatos con IDs 1 al 10](capturas/EA3_03_crud_create.png)
+![Bloque CREATE: carga de los 12 gatos con IDs 1 al 10](capturas/EA3_03_crud_create.png)
 
 ### 4.2 READ
 
@@ -391,7 +391,7 @@ db.gatos.find({ personalidad: { $nin: ['sociable', 'jugueton'] } });
 **Resultados esperados:**
 
 * `$in`: `_id` 1, 3, 7 y 8.
-* `$all`: `_id` 1 (Milo).
+* `$all`: `_id` 1 (Nana).
 * `$nin`: `_id` 2, 4, 5, 6, 9 y 10.
 
 #### Notación punto sobre subdocumentos y arreglos
@@ -503,7 +503,7 @@ db.gatos.updateMany(
 db.gatos.deleteOne({ _id: 9 });
 ```
 
-**Resultado esperado:** `deletedCount: 1`. Se elimina Rocky, fallecido.
+**Resultado esperado:** `deletedCount: 1`. Se elimina Maki, fallecido.
 
 #### `deleteMany()` con condición de negocio
 

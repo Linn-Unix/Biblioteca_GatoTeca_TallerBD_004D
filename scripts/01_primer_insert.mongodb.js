@@ -78,32 +78,12 @@ db.createCollection("gatos", {
 // El _id es entero porque asi lo exige el esquema oficial.
 // ---------------------------------------------------------------------
 db.gatos.insertOne({
-  _id: 1,
-  nombre: 'Milo',
-  raza: 'Mestizo',
-  sexo: 'M',
-  fecha_nacimiento: new Date('2020-03-15T00:00:00-03:00'),
-  fecha_llegada: new Date('2021-06-10T00:00:00-03:00'),
-  estado_biblioteca: 'ACTIVO',
-  personalidad: ['tranquilo', 'sociable', 'explorador'],
-
-  alimentacion_config: {
-    porciones_diarias_max: 3,
-    alimentos_prohibidos: ['chocolate', 'cebolla']
-  },
-
-  salud: {
-    esterilizado: true,
-    alergias: ['polvo'],
-    patologias: [
-      {
-        tipo: 'CRONICA',
-        nombre: 'Enfermedad renal leve',
-        fecha: new Date('2025-01-20T00:00:00-03:00'),
-        estado: 'CONTROLADA'
-      }
-    ]
-  }
+  _id: 1, nombre: 'Nana', raza: 'Mestizo', sexo: 'H', color: 'Atigrado con Blanco',
+  fecha_nacimiento: new Date('2019-03-12T00:00:00Z'), fecha_llegada: new Date('2021-05-01T00:00:00Z'),
+  estado_biblioteca: 'ACTIVO', personalidad: ['dominante', 'tranquila', 'sociable'],
+  caracteristicas_fisicas: { peso_actual_kg: 4.2 },
+  alimentacion_config: { alimentos_prohibidos: ['Pollo'], porciones_diarias_max: 3 },
+  salud: { esterilizado: true, alergias: ['Pollo'], patologias: [] }
 });
 
 // ---------------------------------------------------------------------

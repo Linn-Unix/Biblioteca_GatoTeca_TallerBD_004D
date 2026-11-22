@@ -81,7 +81,7 @@ La decisión central es modelar la ficha completa del gato como una unidad, evit
 | Bloque | Operación | Qué se demuestra |
 |---|---|---|
 | CREATE | `insertOne()` | Inserción de una ficha completa con todos los tipos. |
-| CREATE | `insertMany()` | Lote de 9 gatos variados para probar el modelo. |
+| CREATE | `insertMany()` | Lote de 11 gatos variados para probar el modelo. |
 | READ | `$gte` / `$lte` | Rangos sobre porciones diarias e `_id`. |
 | READ | `$in` / `$all` / `$nin` | Consultas sobre el arreglo de personalidad. |
 | READ | Notación punto | Acceso a `alimentacion_config.alimentos_prohibidos` y `salud.patologias.estado`. |
@@ -137,7 +137,7 @@ La decisión central es modelar la ficha completa del gato como una unidad, evit
 
 1. Abrir VS Code y la vista MongoDB.
 2. Mostrar la conexión a `gatoteca_db`.
-3. Ejecutar o mostrar la captura del script 01 (Milo, `_id: 1`).
+3. Ejecutar o mostrar la captura del script 01 (Nana, `_id: 1`).
 4. Ejecutar o mostrar el script 02.
 5. Recorrer las consultas de lectura.
 6. Mostrar los resultados de `updateOne()` y `updateMany()`.
@@ -171,7 +171,7 @@ La decisión central es modelar la ficha completa del gato como una unidad, evit
 1. Abrir `scripts/01_primer_insert.mongodb.js`.
 2. Ejecutar con **Play**.
 3. Mostrar la creación de la colección con validador.
-4. Mostrar a Milo (`_id: 1`) y sus subdocumentos y arreglos.
+4. Mostrar a Nana (`_id: 1`) y sus subdocumentos y arreglos.
 5. Señalar la captura guardada en `docs/capturas/`.
 
 ### Paso 3: script 02

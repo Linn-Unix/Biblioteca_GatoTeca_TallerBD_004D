@@ -85,30 +85,12 @@ db.createCollection("gatos", {
 // 1.1 insertOne: primer gato del lote.
 // ---------------------------------------------------------------------
 db.gatos.insertOne({
-  _id: 1,
-  nombre: 'Milo',
-  raza: 'Mestizo',
-  sexo: 'M',
-  fecha_nacimiento: new Date('2020-03-15T00:00:00-03:00'),
-  fecha_llegada: new Date('2021-06-10T00:00:00-03:00'),
-  estado_biblioteca: 'ACTIVO',
-  personalidad: ['tranquilo', 'sociable', 'explorador'],
-  alimentacion_config: {
-    porciones_diarias_max: 3,
-    alimentos_prohibidos: ['chocolate', 'cebolla']
-  },
-  salud: {
-    esterilizado: true,
-    alergias: ['polvo'],
-    patologias: [
-      {
-        tipo: 'CRONICA',
-        nombre: 'Enfermedad renal leve',
-        fecha: new Date('2025-01-20T00:00:00-03:00'),
-        estado: 'CONTROLADA'
-      }
-    ]
-  }
+  _id: 1, nombre: 'Nana', raza: 'Mestizo', sexo: 'H', color: 'Atigrado con Blanco',
+  fecha_nacimiento: new Date('2019-03-12T00:00:00Z'), fecha_llegada: new Date('2021-05-01T00:00:00Z'),
+  estado_biblioteca: 'ACTIVO', personalidad: ['dominante', 'tranquila', 'sociable'],
+  caracteristicas_fisicas: { peso_actual_kg: 4.2 },
+  alimentacion_config: { alimentos_prohibidos: ['Pollo'], porciones_diarias_max: 3 },
+  salud: { esterilizado: true, alergias: ['Pollo'], patologias: [] }
 });
 
 // ---------------------------------------------------------------------
@@ -116,198 +98,17 @@ db.gatos.insertOne({
 // Total de la coleccion: 10 documentos.
 // ---------------------------------------------------------------------
 db.gatos.insertMany([
-  {
-    _id: 2,
-    nombre: 'Luna',
-    raza: 'Siamés',
-    sexo: 'H',
-    fecha_nacimiento: new Date('2019-11-02T00:00:00-03:00'),
-    fecha_llegada: new Date('2020-01-15T00:00:00-03:00'),
-    estado_biblioteca: 'ACTIVO',
-    personalidad: ['curiosa', 'juguetona'],
-    alimentacion_config: {
-      porciones_diarias_max: 4,
-      alimentos_prohibidos: ['lacteos']
-    },
-    salud: {
-      esterilizado: true,
-      alergias: [],
-      patologias: []
-    }
-  },
-  {
-    _id: 3,
-    nombre: 'Tom',
-    raza: 'Naranja',
-    sexo: 'M',
-    fecha_nacimiento: new Date('2022-01-20T00:00:00-03:00'),
-    fecha_llegada: new Date('2022-04-05T00:00:00-03:00'),
-    estado_biblioteca: 'ADOPTADO',
-    personalidad: ['jugueton', 'sociable'],
-    alimentacion_config: {
-      porciones_diarias_max: 3,
-      alimentos_prohibidos: []
-    },
-    salud: {
-      esterilizado: true,
-      alergias: [],
-      patologias: []
-    }
-  },
-  {
-    _id: 4,
-    nombre: 'Nala',
-    raza: 'Mestizo',
-    sexo: 'H',
-    fecha_nacimiento: new Date('2018-07-14T00:00:00-03:00'),
-    fecha_llegada: new Date('2019-02-11T00:00:00-03:00'),
-    estado_biblioteca: 'ACTIVO',
-    personalidad: ['dominante', 'independiente'],
-    alimentacion_config: {
-      porciones_diarias_max: 5,
-      alimentos_prohibidos: ['atun']
-    },
-    salud: {
-      esterilizado: true,
-      alergias: ['pollo'],
-      patologias: [
-        {
-          tipo: 'LESION',
-          nombre: 'Fractura de pata',
-          fecha: new Date('2024-08-10T00:00:00-03:00'),
-          estado: 'RESUELTA'
-        }
-      ]
-    }
-  },
-  {
-    _id: 5,
-    nombre: 'Simba',
-    raza: 'Bengalí',
-    sexo: 'M',
-    fecha_nacimiento: new Date('2021-05-09T00:00:00-03:00'),
-    fecha_llegada: new Date('2021-09-01T00:00:00-03:00'),
-    estado_biblioteca: 'ACTIVO',
-    personalidad: ['energetico', 'explorador'],
-    alimentacion_config: {
-      porciones_diarias_max: 4,
-      alimentos_prohibidos: ['huesos']
-    },
-    salud: {
-      esterilizado: false,
-      alergias: [],
-      patologias: []
-    }
-  },
-  {
-    _id: 6,
-    nombre: 'Cleo',
-    raza: 'Persa',
-    sexo: 'H',
-    fecha_nacimiento: new Date('2017-02-28T00:00:00-03:00'),
-    fecha_llegada: new Date('2018-03-12T00:00:00-03:00'),
-    estado_biblioteca: 'FALLECIDO',
-    personalidad: ['tranquila', 'reservada'],
-    alimentacion_config: {
-      porciones_diarias_max: 2,
-      alimentos_prohibidos: ['pescado']
-    },
-    salud: {
-      esterilizado: true,
-      alergias: [],
-      patologias: [
-        {
-          tipo: 'CRONICA',
-          nombre: 'Insuficiencia cardiaca',
-          fecha: new Date('2025-06-15T00:00:00-03:00'),
-          estado: 'ACTIVA'
-        }
-      ]
-    }
-  },
-  {
-    _id: 7,
-    nombre: 'Max',
-    raza: 'Mestizo',
-    sexo: 'M',
-    fecha_nacimiento: new Date('2023-03-10T00:00:00-03:00'),
-    fecha_llegada: new Date('2023-05-20T00:00:00-03:00'),
-    estado_biblioteca: 'ACTIVO',
-    personalidad: ['jugueton', 'sociable'],
-    alimentacion_config: {
-      porciones_diarias_max: 2,
-      alimentos_prohibidos: []
-    },
-    salud: {
-      esterilizado: false,
-      alergias: [],
-      patologias: []
-    }
-  },
-  {
-    _id: 8,
-    nombre: 'Bella',
-    raza: 'Angora',
-    sexo: 'H',
-    fecha_nacimiento: new Date('2020-09-18T00:00:00-03:00'),
-    fecha_llegada: new Date('2021-01-08T00:00:00-03:00'),
-    estado_biblioteca: 'ADOPTADO',
-    personalidad: ['tranquila', 'sociable'],
-    alimentacion_config: {
-      porciones_diarias_max: 3,
-      alimentos_prohibidos: ['chocolate']
-    },
-    salud: {
-      esterilizado: true,
-      alergias: [],
-      patologias: []
-    }
-  },
-  {
-    _id: 9,
-    nombre: 'Rocky',
-    raza: 'Mestizo',
-    sexo: 'M',
-    fecha_nacimiento: new Date('2019-12-05T00:00:00-03:00'),
-    fecha_llegada: new Date('2020-06-30T00:00:00-03:00'),
-    estado_biblioteca: 'FALLECIDO',
-    personalidad: ['independiente', 'explorador'],
-    alimentacion_config: {
-      porciones_diarias_max: 3,
-      alimentos_prohibidos: []
-    },
-    salud: {
-      esterilizado: true,
-      alergias: [],
-      patologias: [
-        {
-          tipo: 'INFECCION',
-          nombre: 'Infección respiratoria',
-          fecha: new Date('2024-11-01T00:00:00-03:00'),
-          estado: 'RESUELTA'
-        }
-      ]
-    }
-  },
-  {
-    _id: 10,
-    nombre: 'Kiara',
-    raza: 'Siamés',
-    sexo: 'H',
-    fecha_nacimiento: new Date('2022-08-22T00:00:00-03:00'),
-    fecha_llegada: new Date('2023-01-14T00:00:00-03:00'),
-    estado_biblioteca: 'ACTIVO',
-    personalidad: ['curiosa', 'juguetona'],
-    alimentacion_config: {
-      porciones_diarias_max: 5,
-      alimentos_prohibidos: ['lacteos', 'cebolla']
-    },
-    salud: {
-      esterilizado: true,
-      alergias: ['polvo'],
-      patologias: []
-    }
-  }
+  { _id: 2, nombre: 'Trex', raza: 'Mestizo', sexo: 'M', color: 'Blanco', fecha_nacimiento: new Date('2020-07-22T00:00:00Z'), fecha_llegada: new Date('2021-05-01T00:00:00Z'), estado_biblioteca: 'ACTIVO', personalidad: ['juguetona', 'curiosa'], caracteristicas_fisicas: { peso_actual_kg: 5.1 }, alimentacion_config: { porciones_diarias_max: 4 }, salud: { esterilizado: true, alergias: [], patologias: [{ tipo: 'LESION', nombre: 'Herida en pata', fecha: new Date('2026-11-02T00:00:00Z'), tratamiento: 'Reposo', estado: 'ACTIVA' }] } },
+  { _id: 3, nombre: 'Amira', raza: 'Mestizo', sexo: 'H', color: 'Negro con Blanco', fecha_nacimiento: new Date('2022-11-02T00:00:00Z'), fecha_llegada: new Date('2023-08-15T00:00:00Z'), estado_biblioteca: 'ACTIVO', personalidad: ['independiente'], caracteristicas_fisicas: { peso_actual_kg: 3.8 }, alimentacion_config: { porciones_diarias_max: 3 }, salud: { esterilizado: true, alergias: [], patologias: [] } },
+  { _id: 4, nombre: 'Pandora', raza: 'Mestizo', sexo: 'H', color: 'Carey Negro', fecha_nacimiento: new Date('2021-01-30T00:00:00Z'), fecha_llegada: new Date('2022-02-10T00:00:00Z'), estado_biblioteca: 'ACTIVO', personalidad: ['vocal', 'cari?osa', 'pide comida a todos'], caracteristicas_fisicas: { peso_actual_kg: 4.5 }, alimentacion_config: { alimentos_prohibidos: ['Barrita Cremosa'], porciones_diarias_max: 2 }, salud: { esterilizado: true, alergias: [], patologias: [] } },
+  { _id: 5, nombre: 'Naruto', raza: 'Azul Ruso', sexo: 'M', color: 'Blanco', fecha_nacimiento: new Date('2020-04-18T00:00:00Z'), fecha_llegada: new Date('2022-06-20T00:00:00Z'), estado_biblioteca: 'ACTIVO', personalidad: ['hiperactivo', 'saltarin'], caracteristicas_fisicas: { peso_actual_kg: 4.9 }, alimentacion_config: { porciones_diarias_max: 4 }, salud: { esterilizado: true, patologias: [{ tipo: 'LESION', nombre: 'Esguince pata delantera derecha', fecha: new Date('2026-11-01T00:00:00Z'), tratamiento: 'Reposo y meloxicam', estado: 'ACTIVA' }] } },
+  { _id: 6, nombre: 'Huachimingo', apodos: ['Huachi'], raza: 'Mestizo', sexo: 'M', color: 'Negro', fecha_nacimiento: new Date('2022-09-05T00:00:00Z'), fecha_llegada: new Date('2023-01-12T00:00:00Z'), estado_biblioteca: 'ACTIVO', personalidad: ['regalon', 'ronroneador', 'se sienta en los libros'], caracteristicas_fisicas: { peso_actual_kg: 5.4 }, alimentacion_config: { porciones_diarias_max: 4 }, salud: { esterilizado: true, patologias: [] } },
+  { _id: 7, nombre: 'Molly', raza: 'Mestizo', sexo: 'H', color: 'Americano', fecha_nacimiento: new Date('2021-06-14T00:00:00Z'), fecha_llegada: new Date('2023-03-03T00:00:00Z'), estado_biblioteca: 'ADOPTADO', personalidad: ['tranquila', 'muy docil'], caracteristicas_fisicas: { peso_actual_kg: 3.9 }, alimentacion_config: { porciones_diarias_max: 3 }, salud: { esterilizado: true, patologias: [] }, observaciones: 'Adoptada por socia frecuente en agosto 2026.' },
+  { _id: 8, nombre: 'Canela', raza: 'Siames', sexo: 'H', color: 'Tricolor', fecha_nacimiento: new Date('2022-02-27T00:00:00Z'), fecha_llegada: new Date('2023-07-19T00:00:00Z'), estado_biblioteca: 'ACTIVO', personalidad: ['observadora', 'territorial'], caracteristicas_fisicas: { peso_actual_kg: 3.7 }, alimentacion_config: { alimentos_prohibidos: ['Pate de Pollo'], porciones_diarias_max: 3 }, salud: { esterilizado: true, alergias: ['Pollo'], patologias: [] } },
+  { _id: 9, nombre: 'Morocha', raza: 'Maine Coon', sexo: 'H', color: 'Azul Ruso', fecha_nacimiento: new Date('2019-12-01T00:00:00Z'), fecha_llegada: new Date('2023-10-08T00:00:00Z'), estado_biblioteca: 'ACTIVO', personalidad: ['majestuosa', 'calmada', 'amigable con ni?os'], caracteristicas_fisicas: { peso_actual_kg: 6.3 }, alimentacion_config: { porciones_diarias_max: 5 }, salud: { esterilizado: true, patologias: [{ tipo: 'CRONICA', nombre: 'Displasia leve de cadera', fecha: new Date('2024-11-10T00:00:00Z'), tratamiento: 'Condroprotectores', estado: 'CONTROLADA' }] } },
+  { _id: 10, nombre: 'Maki', raza: 'Persa', sexo: 'H', color: 'Carey Gris', fecha_nacimiento: new Date('2023-04-10T00:00:00Z'), fecha_llegada: new Date('2024-01-25T00:00:00Z'), estado_biblioteca: 'ACTIVO', personalidad: ['dormilona', 'perezosa'], caracteristicas_fisicas: { peso_actual_kg: 4.0 }, alimentacion_config: { dieta_especial: 'Control bolas de pelo', porciones_diarias_max: 3 }, salud: { esterilizado: true, patologias: [{ tipo: 'INFECCION', nombre: 'Dermatitis f?ngica', fecha: new Date('2025-09-02T00:00:00Z'), tratamiento: 'Ba?os medicados', estado: 'RESUELTA' }] } },
+  { _id: 11, nombre: 'Cortazar', raza: 'British Shorthair', sexo: 'M', color: 'Blanco y negro', fecha_nacimiento: new Date('2022-08-19T00:00:00Z'), fecha_llegada: new Date('2024-05-30T00:00:00Z'), estado_biblioteca: 'ACTIVO', personalidad: ['intelectual', 'duerme en la seccion de novela'], caracteristicas_fisicas: { peso_actual_kg: 5.6 }, alimentacion_config: { porciones_diarias_max: 4 }, salud: { esterilizado: true, patologias: [] } },
+  { _id: 12, nombre: 'Jaspeao', raza: 'Bengali', sexo: 'H', color: 'Naranjo atigrado', fecha_nacimiento: new Date('2024-02-14T00:00:00Z'), fecha_llegada: new Date('2025-03-01T00:00:00Z'), estado_biblioteca: 'ACTIVO', personalidad: ['energetica', 'trepadora', 'juguetona'], caracteristicas_fisicas: { peso_actual_kg: 3.5 }, alimentacion_config: { porciones_diarias_max: 5 }, salud: { esterilizado: false, patologias: [] } }
 ]);
 
 // =====================================================================
@@ -351,7 +152,7 @@ db.gatos.find(
 // ---------------------------------------------------------------------
 db.gatos.find(
   {
-    personalidad: { $in: ['sociable', 'jugueton'] }
+    personalidad: { $in: ['sociable', 'juguetona', 'tranquila'] }
   },
   {
     _id: 0,
@@ -366,7 +167,7 @@ db.gatos.find(
 // ---------------------------------------------------------------------
 db.gatos.find(
   {
-    personalidad: { $all: ['tranquilo', 'sociable'] }
+    personalidad: { $all: ['dominante', 'tranquila'] }
   },
   {
     _id: 0,
@@ -381,7 +182,7 @@ db.gatos.find(
 // ---------------------------------------------------------------------
 db.gatos.find(
   {
-    personalidad: { $nin: ['sociable', 'jugueton'] }
+    personalidad: { $nin: ['sociable', 'juguetona', 'tranquila'] }
   },
   {
     _id: 0,
@@ -397,7 +198,7 @@ db.gatos.find(
 // ---------------------------------------------------------------------
 db.gatos.find(
   {
-    'alimentacion_config.alimentos_prohibidos': 'chocolate'
+    'salud.alergias': 'Pollo'
   },
   {
     _id: 0,
@@ -429,7 +230,7 @@ db.gatos.find(
 db.gatos.find(
   {
     $or: [
-      { estado_biblioteca: 'ACTIVO' },
+      { estado_biblioteca: 'ADOPTADO' },
       { 'salud.esterilizado': false }
     ]
   },
@@ -471,7 +272,7 @@ db.gatos.distinct('raza');
 // Simba (_id: 5) pasa a ADOPTADO y sube de 4 a 5 porciones diarias.
 // ---------------------------------------------------------------------
 db.gatos.updateOne(
-  { _id: 5 },
+  { _id: 11 },
   {
     $set: { estado_biblioteca: 'ADOPTADO' },
     $inc: { 'alimentacion_config.porciones_diarias_max': 1 }
@@ -485,10 +286,10 @@ db.gatos.updateOne(
 // Esperado: 4 documentos modificados (_id 1, 3, 7 y 8).
 // ---------------------------------------------------------------------
 db.gatos.updateMany(
-  { personalidad: 'sociable' },
+  { 'salud.alergias': 'Pollo' },
   {
-    $set: { 'salud.esterilizado': true },
-    $push: { personalidad: 'campana_adopcion_2026' }
+    $set: { 'alimentacion_config.dieta_especial': 'Sin pollo - Hipoalergenica' },
+    $push: { personalidad: 'dieta_vigilada_2026' }
   }
 );
 
@@ -500,7 +301,7 @@ db.gatos.updateMany(
 // 4.1 deleteOne: elimina una ficha puntual por su _id.
 // Rocky (_id: 9), fallecido.
 // ---------------------------------------------------------------------
-db.gatos.deleteOne({ _id: 9 });
+db.gatos.deleteOne({ _id: 10 });
 
 // ---------------------------------------------------------------------
 // 4.2 deleteMany: depura fichas de gatos adoptados sin patologías

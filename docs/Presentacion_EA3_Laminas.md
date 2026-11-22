@@ -127,12 +127,12 @@ db.gatos.find({ _id: 1 });
 * `porciones_diarias_max`: 1 a 5.
 * Patologías con `tipo`, `nombre`, `fecha` y `estado`.
 
-### JSON de Milo para proyectar
+### JSON de Nana para proyectar
 
 ```json
 {
   "_id": 1,
-  "nombre": "Milo",
+  "nombre": "Nana",
   "raza": "Mestizo",
   "sexo": "M",
   "fecha_nacimiento": "2020-03-15T00:00:00-03:00",
@@ -173,7 +173,7 @@ validationAction: "error"
 
 ### Notas del expositor
 
-> “Este es Milo. Toda su información está en un documento. La alimentación y la salud son subdocumentos; la personalidad, los alimentos prohibidos y las patologías son arreglos. El validador impide guardar un gato incompleto o con un estado inválido.”
+> “Este es Nana. Toda su información está en un documento. La alimentación y la salud son subdocumentos; la personalidad, los alimentos prohibidos y las patologías son arreglos. El validador impide guardar un gato incompleto o con un estado inválido.”
 
 ---
 
@@ -183,7 +183,7 @@ validationAction: "error"
 
 # CRUD en MongoDB Playground
 
-**CREATE:** 1 `insertOne` + 9 `insertMany` = **10 gatos**.
+**CREATE:** 1 `insertOne` + 9 `insertMany` = **12 gatos**.
 
 **READ:** filtros, arreglos, notación punto y proyección.
 
@@ -192,7 +192,7 @@ validationAction: "error"
 **DELETE:** 1 puntual + 3 históricos = **6 finales**.
 
 ```text
-10 documentos → deleteOne(_id 9) → 9
+12 documentos → deleteOne(_id 10) → 9
               → deleteMany(adoptados sin patologías) → 6
 ```
 
@@ -237,7 +237,7 @@ db.gatos.countDocuments({}); // 6
 
 ### Notas del expositor
 
-> “Primero cargamos 10 gatos. Luego consultamos por rangos, arreglos y campos internos. Actualizamos el estado y las porciones, y finalmente eliminamos un gato puntual y tres adoptados sin patologías. Quedan 6 registros.”
+> “Primero cargamos 12 gatos. Luego consultamos por rangos, arreglos y campos internos. Actualizamos el estado y las porciones, y finalmente eliminamos un gato puntual y dos adoptados sin patologías. Quedan 9 registros.”
 
 ---
 
@@ -302,6 +302,6 @@ db.gatos.createIndex({ 'salud.patologias.estado': 1 });
 
 * No leer las láminas: usarlas como apoyo.
 * Explicar primero el problema y luego la solución.
-* Mostrar el JSON de Milo como evidencia del modelo.
+* Mostrar el JSON de Nana como evidencia del modelo.
 * Tener las capturas listas por si falla la conexión a Atlas.
 * Cerrar con la diferencia entre complementar y reemplazar a Oracle.
