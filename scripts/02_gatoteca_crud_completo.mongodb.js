@@ -17,12 +17,14 @@
 //   necesita evidenciar el primer gato (Milo, _id: 1).
 // =====================================================================
 
+//Debe estar arriba de cada sentencia
 use('gatoteca_db');
 
 // =====================================================================
 // 0. ESQUEMA OFICIAL OBLIGATORIO
 // Se elimina la coleccion anterior y se crea con validacion estricta.
 // =====================================================================
+use('gatoteca_db');
 db.gatos.drop();
 
 db.createCollection("gatos", {
@@ -84,6 +86,7 @@ db.createCollection("gatos", {
 // ---------------------------------------------------------------------
 // 1.1 insertOne: primer gato del lote.
 // ---------------------------------------------------------------------
+use('gatoteca_db');
 db.gatos.insertOne({
   _id: 1, nombre: 'Nana', raza: 'Mestizo', sexo: 'H', color: 'Atigrado con Blanco',
   fecha_nacimiento: new Date('2019-03-12T00:00:00Z'), fecha_llegada: new Date('2021-05-01T00:00:00Z'),
@@ -97,6 +100,7 @@ db.gatos.insertOne({
 // 1.2 insertMany: lote variado de 9 gatos adicionales.
 // Total de la coleccion: 10 documentos.
 // ---------------------------------------------------------------------
+use('gatoteca_db');
 db.gatos.insertMany([
   { _id: 2, nombre: 'Trex', raza: 'Mestizo', sexo: 'M', color: 'Blanco', fecha_nacimiento: new Date('2020-07-22T00:00:00Z'), fecha_llegada: new Date('2021-05-01T00:00:00Z'), estado_biblioteca: 'ACTIVO', personalidad: ['juguetona', 'curiosa'], caracteristicas_fisicas: { peso_actual_kg: 5.1 }, alimentacion_config: { porciones_diarias_max: 4 }, salud: { esterilizado: true, alergias: [], patologias: [{ tipo: 'LESION', nombre: 'Herida en pata', fecha: new Date('2026-11-02T00:00:00Z'), tratamiento: 'Reposo', estado: 'ACTIVA' }] } },
   { _id: 3, nombre: 'Amira', raza: 'Mestizo', sexo: 'H', color: 'Negro con Blanco', fecha_nacimiento: new Date('2022-11-02T00:00:00Z'), fecha_llegada: new Date('2023-08-15T00:00:00Z'), estado_biblioteca: 'ACTIVO', personalidad: ['independiente'], caracteristicas_fisicas: { peso_actual_kg: 3.8 }, alimentacion_config: { porciones_diarias_max: 3 }, salud: { esterilizado: true, alergias: [], patologias: [] } },
@@ -119,6 +123,7 @@ db.gatos.insertMany([
 // 2.1 Rangos numéricos: porciones diarias entre 3 y 4.
 // Esperado: _id 1, 2, 3, 5, 8 y 9.
 // ---------------------------------------------------------------------
+use('gatoteca_db');
 db.gatos.find(
   {
     'alimentacion_config.porciones_diarias_max': { $gte: 3, $lte: 4 }
@@ -135,6 +140,7 @@ db.gatos.find(
 // 2.2 Rangos numéricos: identificadores entre 2 y 5.
 // Esperado: _id 2, 3, 4 y 5.
 // ---------------------------------------------------------------------
+use('gatoteca_db');
 db.gatos.find(
   {
     _id: { $gte: 2, $lte: 5 }
@@ -150,6 +156,7 @@ db.gatos.find(
 // 2.3 Operador $in sobre el arreglo de personalidad.
 // Esperado: _id 1, 3, 7 y 8.
 // ---------------------------------------------------------------------
+use('gatoteca_db');
 db.gatos.find(
   {
     personalidad: { $in: ['sociable', 'juguetona', 'tranquila'] }
@@ -165,6 +172,7 @@ db.gatos.find(
 // 2.4 Operador $all: debe contener ambas etiquetas de personalidad.
 // Esperado: _id 1 (Milo).
 // ---------------------------------------------------------------------
+use('gatoteca_db');
 db.gatos.find(
   {
     personalidad: { $all: ['dominante', 'tranquila'] }
@@ -180,6 +188,7 @@ db.gatos.find(
 // 2.5 Operador $nin: gatos sin las personalidades indicadas.
 // Esperado: _id 2, 4, 5, 6, 9 y 10.
 // ---------------------------------------------------------------------
+use('gatoteca_db');
 db.gatos.find(
   {
     personalidad: { $nin: ['sociable', 'juguetona', 'tranquila'] }
@@ -196,6 +205,7 @@ db.gatos.find(
 // gatos con chocolate entre sus alimentos prohibidos.
 // Esperado: _id 1 y 8.
 // ---------------------------------------------------------------------
+use('gatoteca_db');
 db.gatos.find(
   {
     'salud.alergias': 'Pollo'
@@ -212,6 +222,7 @@ db.gatos.find(
 // gatos con alguna patología en estado ACTIVA.
 // Esperado: _id 6 (Cleo).
 // ---------------------------------------------------------------------
+use('gatoteca_db');
 db.gatos.find(
   {
     'salud.patologias.estado': 'ACTIVA'
@@ -227,6 +238,7 @@ db.gatos.find(
 // 2.8 Operador lógico $or: gatos ACTIVOS o no esterilizados.
 // Esperado: _id 1, 2, 4, 5, 7 y 10.
 // ---------------------------------------------------------------------
+use('gatoteca_db');
 db.gatos.find(
   {
     $or: [
@@ -246,6 +258,7 @@ db.gatos.find(
 // 2.9 Proyección sin _id + ordenamiento + límite.
 // Muestra los 5 gatos con mayor cantidad de porciones diarias.
 // ---------------------------------------------------------------------
+use('gatoteca_db');
 db.gatos.find(
   {},
   {
@@ -260,6 +273,7 @@ db.gatos.find(
 // ---------------------------------------------------------------------
 // 2.10 distinct: valores únicos de estado y raza.
 // ---------------------------------------------------------------------
+use('gatoteca_db');
 db.gatos.distinct('estado_biblioteca');
 db.gatos.distinct('raza');
 
@@ -271,6 +285,7 @@ db.gatos.distinct('raza');
 // 3.1 updateOne con $set y $inc:
 // Simba (_id: 5) pasa a ADOPTADO y sube de 4 a 5 porciones diarias.
 // ---------------------------------------------------------------------
+use('gatoteca_db');
 db.gatos.updateOne(
   { _id: 11 },
   {
@@ -285,6 +300,7 @@ db.gatos.updateOne(
 // esterilización y se les agrega la etiqueta de campaña de adopción.
 // Esperado: 4 documentos modificados (_id 1, 3, 7 y 8).
 // ---------------------------------------------------------------------
+use('gatoteca_db');
 db.gatos.updateMany(
   { 'salud.alergias': 'Pollo' },
   {
@@ -301,6 +317,7 @@ db.gatos.updateMany(
 // 4.1 deleteOne: elimina una ficha puntual por su _id.
 // Rocky (_id: 9), fallecido.
 // ---------------------------------------------------------------------
+use('gatoteca_db');
 db.gatos.deleteOne({ _id: 10 });
 
 // ---------------------------------------------------------------------
@@ -308,6 +325,7 @@ db.gatos.deleteOne({ _id: 10 });
 // registradas. Esperado: 3 documentos eliminados
 // (_id 3, 5 y 8).
 // ---------------------------------------------------------------------
+use('gatoteca_db');
 db.gatos.deleteMany({
   estado_biblioteca: 'ADOPTADO',
   'salud.patologias': { $size: 0 }
@@ -316,6 +334,7 @@ db.gatos.deleteMany({
 // =====================================================================
 // 5. COMPROBACIÓN FINAL
 // =====================================================================
+use('gatoteca_db');
 db.gatos.countDocuments({});
 
 db.gatos.find(
