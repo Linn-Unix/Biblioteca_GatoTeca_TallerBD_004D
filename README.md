@@ -1,6 +1,6 @@
 # GatoTeca - Sistema de Gestión de Biblioteca y Café de Gatos
 
-Repositorio de la asignatura **Taller de Base de Datos (BDY1103)**. Reúne la implementación relacional en Oracle SQL/PL/SQL de la Evaluación Parcial 2 y el diseño e implementación NoSQL en MongoDB Atlas de la Evaluación Parcial 3.
+Repositorio de la asignatura **Taller de Base de Datos (BDY1103)**. Integra el proyecto relacional en Oracle SQL/PL/SQL con el modelo documental y las operaciones CRUD de MongoDB Atlas, y reúne material para preparar la Evaluación Final Transversal.
 
 GatoTeca es un establecimiento que combina el préstamo de libros con un espacio de convivencia y alimentación de gatos. La EP3 modela la **gestión de los gatos de la biblioteca** en una colección documental única llamada `gatos`, dentro de la base de datos `gatoteca_db`.
 
@@ -54,6 +54,7 @@ GatoTeca es un establecimiento que combina el préstamo de libros con un espacio
 ├── database/
 │   ├── 01_gatoteca_init.sql
 │   ├── 02_objetos_apoyo.sql
+│   ├── 03_practica_et.sql
 │   └── creacion_usuarios.sql
 ├── packages/
 │   └── pkg_gatoteca.sql
@@ -146,7 +147,7 @@ db.createCollection("gatos", {
 | Campo | Tipo | Obligatorio | Ejemplo |
 |---|---|---|---|
 | `_id` | Int | Sí | `1` |
-| `nombre` | String | Sí | `"Milo"` |
+| `nombre` | String | Sí | `"Nana"` |
 | `raza` | String | Sí | `"Mestizo"` |
 | `sexo` | String | Sí | `"M"` o `"H"` |
 | `fecha_nacimiento` | Date | No | `new Date("2020-03-15")` |
@@ -216,7 +217,7 @@ El orden es obligatorio para que las capturas y los resultados sean coherentes:
 1. Abrir `scripts/01_primer_insert.mongodb.js`.
 2. Verificar que la conexión activa apunte a `gatoteca_db`.
 3. Presionar **Run** o **Play** en el Playground.
-4. Comprobar la creación de la colección `gatos` con validación estricta y la inserción de `Milo` (`_id: 1`).
+4. Comprobar la creación de la colección `gatos` con validación estricta y la inserción de `Nana` (`_id: 1`).
 5. Guardar la captura en `docs/capturas/`, por ejemplo `EA3_01_insert_one.png`.
 
 > **Importante:** ejecutar y capturar el script 01 **antes** de correr el script 02, porque el script 02 vuelve a eliminar y crear la colección `gatos` para que el CRUD completo sea reproducible. Si se ejecuta primero el 02, el primer documento se elimina y se pierde la evidencia de la primera inserción.
@@ -227,7 +228,7 @@ El orden es obligatorio para que las capturas y los resultados sean coherentes:
 2. Presionar **Run** o **Play**.
 3. El script:
    * Elimina y recrea la colección con el validador oficial.
-   * Inserta 1 gato con `insertOne()` y 9 con `insertMany()` (10 en total).
+   * Inserta 1 gato con `insertOne()` y 11 con `insertMany()` (12 en total).
    * Ejecuta las consultas de lectura.
    * Aplica las actualizaciones.
    * Elimina un gato puntual y un lote de gatos adoptados sin patologías.
@@ -245,8 +246,8 @@ El orden es obligatorio para que las capturas y los resultados sean coherentes:
 ## Operaciones Incluidas en el Script 02
 
 ### CREATE
-* `insertOne()` para el primer gato (`Milo`, `_id: 1`).
-* `insertMany()` para un lote de 9 gatos con estados, razas, sexos, edades, alimentación, personalidad y salud variadas.
+* `insertOne()` para el primer gato (`Nana`, `_id: 1`).
+* `insertMany()` para un lote de 11 gatos con estados, razas, sexos, edades, alimentación, personalidad y salud variadas.
 
 ### READ
 * Rangos numéricos con `$gte` y `$lte` sobre `alimentacion_config.porciones_diarias_max` y `_id`.
@@ -258,11 +259,12 @@ El orden es obligatorio para que las capturas y los resultados sean coherentes:
 
 ### UPDATE
 * `updateOne()` con `$set` para cambiar `estado_biblioteca` y `$inc` para aumentar `porciones_diarias_max`.
-* `updateMany()` con `$set` y `$push` para confirmar esterilización y agregar una etiqueta de campaña a la personalidad.
+* `updateMany()` con `$set` y `$push` para registrar una dieta especial por alergia y agregar una etiqueta de seguimiento a la personalidad.
 
 ### DELETE
 * `deleteOne()` por `_id`.
 * `deleteMany()` para gatos adoptados sin patologías registradas.
+* Se insertan 12 documentos; después de eliminar 1 ficha puntual y 2 fichas adoptadas, quedan 9.
 
 ---
 
@@ -276,7 +278,7 @@ El orden es obligatorio para que las capturas y los resultados sean coherentes:
 
 ---
 
-## Evaluación Parcial 2: Oracle SQL y PL/SQL
+## Componente relacional: Oracle SQL y PL/SQL
 
 El repositorio conserva la implementación relacional de GatoTeca, modelada en 3FN. La base consta de 14 tablas:
 
@@ -285,41 +287,30 @@ El repositorio conserva la implementación relacional de GatoTeca, modelada en 3
 
 ### Componentes implementados
 
-#### Funciones (`FN_`)
-* `fn_dias_atraso(p_id_prestamo)`: calcula los días transcurridos respecto de la fecha estimada de devolución.
-* `fn_calcular_multa(p_id_prestamo)`: retorna el monto por atraso ($500 por día).
-* `fn_total_alimentacion(p_id_alimentacion)`: calcula el costo de una compra de alimento.
-* `fn_total_multas_pendientes()`: suma las multas impagas.
+El package `pkg_gatoteca` expone procedimientos con parámetros para préstamos, devoluciones y alimentación, además de `sp_generar_multas_masivo` sin parámetros. Sus funciones públicas son `fn_calcular_multa(p_id_prestamo)` y `fn_total_gatos_activos()`; esta última cuenta todas las filas de `GATO`, porque la tabla no contiene un atributo de estado. El cuerpo mantiene privadas las validaciones, `fn_dias_atraso`, `fn_total_alimentacion` y `registrar_multa`.
 
-#### Procedimientos (`SP_`)
-* `sp_generar_multas_masivo`: evalúa préstamos activos con retraso y registra o actualiza multas.
-* `sp_reporte_gestion(p_fecha_inicio, p_fecha_fin)`: genera reportes de préstamos vencidos, morosidad, recaudación y libros más prestados.
+Los triggers implementados son `trg_prestamo_bir` (validación por fila), `trg_prestamo_estado_ejemplar` (sincronización por fila) y `trg_multa_aud_stmt` (auditoría por sentencia). No hay un trigger de horario en el código actual.
 
-#### Paquetes (`PKG_`)
-* `pkg_prestamos`: registro de préstamos, devoluciones y consulta de préstamos activos por socio.
-* `pkg_gatos`: registro de alimentación y recaudación por gato.
-
-#### Triggers (`TRG_`)
-* `trg_horario_prestamo`: bloquea préstamos fuera del horario comercial.
-* `trg_valida_ejemplar_disponible`: verifica que el ejemplar esté disponible.
-* `trg_estado_ejemplar`: actualiza el estado del ejemplar al prestar o devolver.
-* `trg_multa_devolucion`: genera o recalcula la multa al registrar una devolución atrasada.
-
-### Instalación y pruebas EP2
+### Instalación y pruebas Oracle
 
 1. Ejecutar `database/01_gatoteca_init.sql` para crear el esquema y los datos de prueba.
-2. Ejecutar `database/02_objetos_apoyo.sql` y los scripts de `packages/` y `triggers/`.
-3. Ejecutar `anexos/pruebas.sql` para validar el comportamiento de funciones, procedimientos, paquetes y triggers.
+2. Ejecutar `database/02_objetos_apoyo.sql`, `packages/pkg_gatoteca.sql` y `triggers/tgr_gatoteca.sql`.
+3. Ejecutar `anexos/pruebas.sql` para validar el comportamiento de funciones, procedimientos, package y triggers.
+4. Ejecutar `database/03_practica_et.sql` para practicar `RECORD`, `VARRAY`, cursores explícitos parametrizados con loops anidados y excepciones. El script es de solo lectura.
 
 ---
 
-## Reglas de Negocio Clave de la EP2
+## Reglas de Negocio Relacionales
 
 1. La duración estándar de un préstamo es de 7 días corridos.
 2. Un ejemplar en estado `PRESTADO`, `DANADO` o `PERDIDO` no puede asignarse a un nuevo préstamo.
 3. La multa fija por atraso es de $500 diarios.
 4. Las compras de alimento para gatos deben estar entre 1 y 5 porciones y son supervisadas por un empleado.
-5. Los préstamos se bloquean los domingos y fuera del rango de 09:00 a 20:00 horas.
+5. El código actual no implementa una regla de bloqueo por horario; esa condición no debe presentarse como una validación activa.
+
+## Preparación de la Evaluación Final Transversal
+
+La pauta considera un encargo grupal (40%) y una defensa individual (60%). La práctica Oracle está en `database/03_practica_et.sql`; el informe y el guion de preparación están en `docs/Informe_GatoTeca_004D.md` y `docs/Guion_Defensa_Oral.md`. Para la parte NoSQL, usar el esquema, scripts y evidencias indicados en las secciones anteriores. El script CRUD reinicia `gatoteca_db.gatos`; ejecutar primero el script 01 solo si se necesita capturar la inserción inicial de Nana.
 
 ---
 

@@ -1,5 +1,5 @@
-# Guion de Defensa Oral — Evaluación Parcial N° 3
-## Biblioteca GatoTeca — MongoDB Atlas
+# Guion de Defensa Oral — Evaluación Final Transversal
+## Biblioteca GatoTeca — Oracle PL/SQL y MongoDB Atlas
 
 **Asignatura:** Taller de Base de Datos (BDY1103)  
 **Sección:** 004D  
@@ -8,7 +8,45 @@
 
 ---
 
-## 1. Resumen ejecutivo
+## Defensa individual: rúbrica y enfoque
+
+La presentación corresponde al 60% de la evaluación. Conviene explicar el proyecto como una solución integrada: Oracle gestiona transacciones relacionales y PL/SQL; MongoDB conserva la ficha documental del gato. La pauta asigna estos pesos a la defensa:
+
+| Indicador | Peso | Qué demostrar |
+|---|---:|---|
+| IE1.4.1 | 20% | Argumentar por qué se usan procedimientos, funciones, package y triggers. |
+| IE2.4.1 | 25% | Explicar cómo se integran los programas PL/SQL, generan información y pueden reutilizarse. |
+| IE3.1.1 | 15% | Comparar los modelos relacional y documental y justificar su uso según el negocio. |
+
+### Orden sugerido para explicar el proyecto
+
+1. **Negocio:** GatoTeca combina préstamos de libros y convivencia/alimentación de gatos.
+2. **Oracle:** explicar el esquema relacional en 3FN, `PKG_GATOTECA`, las validaciones, multas y triggers.
+3. **Bloque PL/SQL de la pauta:** abrir `database/03_practica_et.sql` y señalar los `RECORD`, `VARRAY`, cursores explícitos parametrizados, loops anidados y pruebas de excepciones. El script consulta datos y no los modifica.
+4. **MongoDB:** mostrar la colección `gatos`, el `$jsonSchema` y una operación de cada tipo CRUD.
+5. **Decisión de arquitectura:** Oracle resuelve las relaciones y transacciones bibliotecarias; MongoDB representa la ficha variable del gato como documento. Ninguno reemplaza al otro.
+6. **Cierre:** mencionar resultados verificados, límites actuales y mejoras futuras.
+
+### Preguntas técnicas de Oracle que conviene practicar
+
+**¿Qué diferencia hay entre `RECORD` y `VARRAY`?**
+`RECORD` agrupa campos posiblemente de distintos tipos para representar una fila o resultado; `VARRAY` guarda una lista ordenada de tamaño máximo fijo. En la práctica, el registro contiene datos del socio/préstamo y el VARRAY mantiene las categorías de estado y sus contadores.
+
+**¿Por qué usar dos cursores parametrizados y loops anidados?**
+El cursor exterior recorre socios y entrega su identificador al cursor interior, que obtiene sus préstamos dentro de un rango de fechas. Así se genera un resumen por socio y se ve explícitamente cómo un cursor reutilizable depende de los valores del registro exterior.
+
+**¿Cuándo se usa una excepción predefinida y cuándo una propia?**
+`NO_DATA_FOUND` corresponde a una consulta `SELECT INTO` sin filas. `e_rango_fechas_invalido` expresa una regla del negocio que se define en el bloque; ambos casos tienen una prueba controlada en el script.
+
+**¿Qué queda público o privado en `PKG_GATOTECA`?**
+La especificación expone las operaciones que pueden llamar otros programas. Las validaciones y rutinas auxiliares permanecen privadas en el cuerpo para encapsular la lógica.
+
+**¿Qué diferencia hay entre los triggers de fila y de sentencia?**
+Los de fila se ejecutan por cada fila y usan `:OLD`/`:NEW`; el trigger de auditoría de multas se ejecuta una vez por instrucción DML, sin importar cuántas filas afecte.
+
+---
+
+## Bloque EP3: resumen ejecutivo
 
 La EP3 implementa la **gestión de los gatos de la Biblioteca GatoTeca** en una colección documental única llamada `gatos`, dentro de la base de datos `gatoteca_db` en MongoDB Atlas.
 
@@ -26,9 +64,9 @@ La decisión central es modelar la ficha completa del gato como una unidad, evit
 
 ---
 
-## 2. Puntos clave de la rúbrica individual
+## 6. Puntos clave de la rúbrica NoSQL
 
-### 2.1 Explicación del problema
+### 6.1 Explicación del problema
 
 * GatoTeca necesita administrar la información de los gatos que viven o han vivido en la biblioteca.
 * La ficha incluye identificación, fechas, estado, personalidad, alimentación, alergias y patologías.
@@ -40,7 +78,7 @@ La decisión central es modelar la ficha completa del gato como una unidad, evit
 
 > El problema no es solo almacenar datos, sino mantener una ficha completa, validada y fácil de consultar para cada gato.
 
-### 2.2 Justificación de no usar `JOIN`
+### 6.2 Justificación de no usar `JOIN`
 
 * La ficha del gato es una unidad de lectura y escritura.
 * La alimentación, la salud y la personalidad se consultan junto con el gato; no se necesitan unir en cada operación.
@@ -52,7 +90,7 @@ La decisión central es modelar la ficha completa del gato como una unidad, evit
 
 > En GatoTeca no consultamos la salud del gato por separado: la necesitamos junto con su ficha. Por eso la embebemos.
 
-### 2.3 Defensa de subdocumentos
+### 6.3 Defensa de subdocumentos
 
 * `alimentacion_config` agrupa las porciones diarias máximas y los alimentos prohibidos.
 * `salud` agrupa esterilización, alergias y patologías.
@@ -64,7 +102,7 @@ La decisión central es modelar la ficha completa del gato como una unidad, evit
 
 > Los subdocumentos no son un adorno: representan objetos del negocio que siempre se leen juntos.
 
-### 2.4 Defensa de arreglos
+### 6.4 Defensa de arreglos
 
 * `personalidad` permite clasificar el carácter del gato y hacer campañas de adopción.
 * Se consulta con `$in`, `$all` y `$nin`.
@@ -76,7 +114,7 @@ La decisión central es modelar la ficha completa del gato como una unidad, evit
 
 > Un gato puede tener varias personalidades, alergias y patologías; el arreglo modela esa multiplicidad de forma natural.
 
-### 2.5 Explicación de las consultas CRUD
+### 6.5 Explicación de las consultas CRUD
 
 | Bloque | Operación | Qué se demuestra |
 |---|---|---|
@@ -89,15 +127,17 @@ La decisión central es modelar la ficha completa del gato como una unidad, evit
 | READ | Proyección + `sort()` + `limit()` | Salida limpia sin `_id` y ordenada. |
 | READ | `distinct()` | Valores únicos de estado y raza. |
 | UPDATE | `$set` + `$inc` | Cambio de estado y aumento de porciones diarias. |
-| UPDATE | `$set` + `$push` | Confirmación de esterilización y etiqueta de campaña. |
+| UPDATE | `$set` + `$push` | Dieta especial por alergia y etiqueta de seguimiento en personalidad. |
 | DELETE | `deleteOne()` | Eliminación puntual por `_id`. |
 | DELETE | `deleteMany()` | Depuración de gatos adoptados sin patologías. |
 
 ---
 
-## 3. Guion sugerido por tiempos
+## 7. Estructura sugerida para explicar EP3
 
-### 3.1 Apertura — 1 minuto
+Confirma con el docente la duración asignada a la defensa final; los tiempos de la presentación de EP3 no están especificados en la pauta ET.
+
+### 7.1 Apertura
 
 * Saludo e identificación del equipo.
 * Presentar GatoTeca: biblioteca y café de gatos.
@@ -107,14 +147,14 @@ La decisión central es modelar la ficha completa del gato como una unidad, evit
 
 **Idea clave:** la EP3 no parte de cero; evoluciona el mismo negocio hacia un modelo documental validado.
 
-### 3.2 Problema y alcance — 1 minuto
+### 7.2 Problema y alcance
 
 * Explicar qué contiene la ficha de un gato.
 * Señalar la diferencia entre la operación bibliotecaria y la gestión de los gatos.
 * Delimitar el alcance: una colección, validador, CRUD, consultas y evidencias.
 * Aclarar que no se migró toda la base Oracle.
 
-### 3.3 Decisión NoSQL — 2 minutos
+### 7.3 Decisión NoSQL
 
 * Comparar relacional vs. documental.
 * Explicar por qué se eligió MongoDB para la ficha del gato.
@@ -125,7 +165,7 @@ La decisión central es modelar la ficha completa del gato como una unidad, evit
 **No decir:** “NoSQL es mejor que SQL”.  
 **Decir:** “Cada modelo resuelve un problema distinto; para esta ficha, el documental es más directo”.
 
-### 3.4 Subdocumentos y arreglos — 2 minutos
+### 7.4 Subdocumentos y arreglos
 
 * Mostrar el esquema `anexos/esquema_gato.json`.
 * Señalar `alimentacion_config` y `salud`.
@@ -133,7 +173,7 @@ La decisión central es modelar la ficha completa del gato como una unidad, evit
 * Explicar la notación punto y su uso en consultas.
 * Mostrar cómo el validador exige campos y enums.
 
-### 3.5 Demostración CRUD — 3 minutos
+### 7.5 Demostración CRUD
 
 1. Abrir VS Code y la vista MongoDB.
 2. Mostrar la conexión a `gatoteca_db`.
@@ -146,7 +186,7 @@ La decisión central es modelar la ficha completa del gato como una unidad, evit
 
 **Consejo:** tener las capturas listas por si falla la conexión a internet.
 
-### 3.6 Valor y conclusiones — 1 minuto
+### 7.6 Valor y conclusiones
 
 * La ficha se lee completa en una consulta.
 * El esquema es flexible para personalidad, alergias y patologías.
@@ -157,7 +197,7 @@ La decisión central es modelar la ficha completa del gato como una unidad, evit
 
 ---
 
-## 4. Demostración paso a paso
+## 8. Demostración paso a paso de EP3
 
 ### Paso 1: conexión
 
@@ -189,7 +229,7 @@ La decisión central es modelar la ficha completa del gato como una unidad, evit
 
 ---
 
-## 5. Preguntas probables del docente
+## 9. Preguntas probables del docente sobre NoSQL
 
 ### ¿Por qué no usaron varias colecciones?
 
@@ -241,7 +281,7 @@ Para aplicar el validador desde cero y que las pruebas sean reproducibles. Por e
 
 ---
 
-## 6. Checklist antes de exponer
+## 10. Checklist antes de exponer
 
 - [ ] Clúster de Atlas activo y accesible.
 - [ ] Extensión MongoDB for VS Code conectada.
@@ -251,12 +291,15 @@ Para aplicar el validador desde cero y que las pruebas sean reproducibles. Por e
 - [ ] Capturas guardadas en `docs/capturas/`.
 - [ ] Esquema JSON abierto para la explicación.
 - [ ] Informe y guion disponibles.
+- [ ] Package y triggers Oracle compilados.
+- [ ] Script `database/03_practica_et.sql` ejecutado y salida revisada.
+- [ ] Capturas y guion NoSQL coherentes con el resultado actual de 9 documentos finales.
 - [ ] Credenciales y cadenas de conexión fuera de las capturas.
-- [ ] Tiempo ensayado: 8 a 10 minutos.
+- [ ] Duración de la defensa confirmada con el docente.
 
 ---
 
-## 7. Frases de cierre
+## 11. Frases de cierre
 
 * “La ficha del gato es la unidad natural de lectura y escritura en GatoTeca”.
 * “No usamos `JOIN` porque no necesitamos reconstruir la ficha desde varias tablas: la ficha ya es un documento”.

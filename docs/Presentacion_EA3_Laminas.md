@@ -3,7 +3,7 @@
 
 **Uso:** copiar cada bloque en una lámina. Mantener poco texto, usar los bloques de código como apoyo visual y dejar las capturas de `docs/capturas/` para la defensa.
 
-**Tiempo objetivo:** 8 a 10 minutos.
+**Nota:** estas láminas corresponden a la EP3; confirmar con el docente la duración de la defensa final.
 
 ---
 
@@ -183,17 +183,17 @@ validationAction: "error"
 
 # CRUD en MongoDB Playground
 
-**CREATE:** 1 `insertOne` + 9 `insertMany` = **12 gatos**.
+**CREATE:** 1 `insertOne` + 11 `insertMany` = **12 gatos**.
 
 **READ:** filtros, arreglos, notación punto y proyección.
 
 **UPDATE:** estado, porciones y etiqueta de campaña.
 
-**DELETE:** 1 puntual + 3 históricos = **6 finales**.
+**DELETE:** 1 puntual + 2 adoptados sin patologías = **9 finales**.
 
 ```text
-12 documentos → deleteOne(_id 10) → 9
-              → deleteMany(adoptados sin patologías) → 6
+12 documentos → deleteOne(_id 10) → 11
+              → deleteMany(adoptados sin patologías) → 9
 ```
 
 ### Código para la lámina
@@ -202,14 +202,14 @@ validationAction: "error"
 // READ: rangos + arreglos
 db.gatos.find({
   'alimentacion_config.porciones_diarias_max': { $gte: 3, $lte: 4 },
-  personalidad: { $in: ['sociable', 'jugueton'] }
+  personalidad: { $in: ['sociable', 'juguetona', 'tranquila'] }
 });
 ```
 
 ```js
 // UPDATE: estado + incremento
 db.gatos.updateOne(
-  { _id: 5 },
+  { _id: 11 },
   {
     $set: { estado_biblioteca: 'ADOPTADO' },
     $inc: { 'alimentacion_config.porciones_diarias_max': 1 }
@@ -219,21 +219,21 @@ db.gatos.updateOne(
 
 ```js
 // DELETE: puntual + masivo
-db.gatos.deleteOne({ _id: 9 });
+db.gatos.deleteOne({ _id: 10 });
 
 db.gatos.deleteMany({
   estado_biblioteca: 'ADOPTADO',
   'salud.patologias': { $size: 0 }
 });
 
-db.gatos.countDocuments({}); // 6
+db.gatos.countDocuments({}); // 9
 ```
 
 ### Visual sugerido
 
 * Dividir la lámina en cuatro columnas: CREATE · READ · UPDATE · DELETE.
 * Usar capturas: `EA3_03_crud_create.png`, `EA3_04_crud_read_filtros.png`, `EA3_06_crud_update.png`, `EA3_07_crud_delete.png`.
-* Cerrar con el flujo `10 → 6` en grande.
+* Cerrar con el flujo `12 → 9` en grande.
 
 ### Notas del expositor
 
@@ -251,7 +251,7 @@ db.gatos.countDocuments({}); // 6
 * Menos `JOIN` para la operación diaria.
 * `$jsonSchema` asegura datos completos y válidos.
 * Esquema flexible para salud, personalidad y alimentación.
-* CRUD demostrado: **10 → 6 documentos**.
+* CRUD demostrado: **12 → 9 documentos**.
 
 **Valor para GatoTeca:** atención más rápida, información confiable y base preparada para crecer.
 
@@ -295,7 +295,7 @@ db.gatos.createIndex({ 'salud.patologias.estado': 1 });
 | SQL/Oracle vs. NoSQL/MongoDB y justificación sin `JOIN` | 3 |
 | Modelo documental y `$jsonSchema` | 4 |
 | Subdocumentos, arreglos y reglas `strict` | 4 |
-| Demostración CRUD y flujo 10 → 6 | 5 |
+| Demostración CRUD y flujo 12 → 9 | 5 |
 | Conclusiones, valor operativo e índices | 6 |
 
 ## Consejos de presentación

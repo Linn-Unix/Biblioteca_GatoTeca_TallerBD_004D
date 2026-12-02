@@ -321,26 +321,21 @@ db.gatos.insertOne({
   _id: 1,
   nombre: 'Nana',
   raza: 'Mestizo',
-  sexo: 'M',
-  fecha_nacimiento: new Date('2020-03-15T00:00:00-03:00'),
-  fecha_llegada: new Date('2021-06-10T00:00:00-03:00'),
+  sexo: 'H',
+  color: 'Atigrado con Blanco',
+  fecha_nacimiento: new Date('2019-03-12T00:00:00Z'),
+  fecha_llegada: new Date('2021-05-01T00:00:00Z'),
   estado_biblioteca: 'ACTIVO',
-  personalidad: ['tranquilo', 'sociable', 'explorador'],
+  personalidad: ['dominante', 'tranquila', 'sociable'],
+  caracteristicas_fisicas: { peso_actual_kg: 4.2 },
   alimentacion_config: {
     porciones_diarias_max: 3,
-    alimentos_prohibidos: ['chocolate', 'cebolla']
+    alimentos_prohibidos: ['Pollo']
   },
   salud: {
     esterilizado: true,
-    alergias: ['polvo'],
-    patologias: [
-      {
-        tipo: 'CRONICA',
-        nombre: 'Enfermedad renal leve',
-        fecha: new Date('2025-01-20T00:00:00-03:00'),
-        estado: 'CONTROLADA'
-      }
-    ]
+    alergias: ['Pollo'],
+    patologias: []
   }
 });
 ```
@@ -355,11 +350,11 @@ db.gatos.insertOne({
 
 El script 02 ejecuta un `insertOne()` y un `insertMany()` con 11 gatos adicionales. Los estados, razas, sexos, edades, alimentación, personalidad y salud son variados para cubrir todas las consultas.
 
-**Resultado esperado:** 12 documentos en la colección.
+**Resultado esperado:** 12 documentos en la colección, con `_id` del 1 al 12.
 
 > **Captura pendiente:** guardar como `capturas/EA3_03_crud_create.png`.
 
-![Bloque CREATE: carga de los 12 gatos con IDs 1 al 10](capturas/EA3_03_crud_create.png)
+![Bloque CREATE: carga de los 12 gatos con IDs 1 al 12](capturas/EA3_03_crud_create.png)
 
 ### 4.2 READ
 
@@ -377,29 +372,27 @@ db.gatos.find({
 
 **Resultados esperados:**
 
-* Porciones entre 3 y 4: `_id` 1, 2, 3, 5, 8 y 9.
+* Porciones entre 3 y 4: `_id` 1, 2, 3, 5, 6, 7, 8, 10 y 11.
 * `_id` entre 2 y 5: `_id` 2, 3, 4 y 5.
 
 #### Operadores sobre arreglos
 
 ```js
-db.gatos.find({ personalidad: { $in: ['sociable', 'jugueton'] } });
-db.gatos.find({ personalidad: { $all: ['tranquilo', 'sociable'] } });
-db.gatos.find({ personalidad: { $nin: ['sociable', 'jugueton'] } });
+db.gatos.find({ personalidad: { $in: ['sociable', 'juguetona', 'tranquila'] } });
+db.gatos.find({ personalidad: { $all: ['dominante', 'tranquila'] } });
+db.gatos.find({ personalidad: { $nin: ['sociable', 'juguetona', 'tranquila'] } });
 ```
 
 **Resultados esperados:**
 
-* `$in`: `_id` 1, 3, 7 y 8.
+* `$in`: `_id` 1, 2, 7 y 12.
 * `$all`: `_id` 1 (Nana).
-* `$nin`: `_id` 2, 4, 5, 6, 9 y 10.
+* `$nin`: `_id` 3, 4, 5, 6, 8, 9, 10 y 11.
 
 #### Notación punto sobre subdocumentos y arreglos
 
 ```js
-db.gatos.find({
-  'alimentacion_config.alimentos_prohibidos': 'chocolate'
-});
+db.gatos.find({ 'salud.alergias': 'Pollo' });
 
 db.gatos.find({
   'salud.patologias.estado': 'ACTIVA'
@@ -408,21 +401,21 @@ db.gatos.find({
 
 **Resultados esperados:**
 
-* Alimentos prohibidos con chocolate: `_id` 1 y 8.
-* Patologías activas: `_id` 6 (Cleo).
+* Gatos con alergia a Pollo: `_id` 1 y 8.
+* Patologías activas: `_id` 2 (Trex) y 5 (Naruto).
 
 #### Operador lógico `$or`
 
 ```js
 db.gatos.find({
   $or: [
-    { estado_biblioteca: 'ACTIVO' },
+    { estado_biblioteca: 'ADOPTADO' },
     { 'salud.esterilizado': false }
   ]
 });
 ```
 
-**Resultado esperado:** `_id` 1, 2, 4, 5, 7 y 10.
+**Resultado esperado:** `_id` 7 y 12.
 
 > **Captura pendiente:** guardar como `capturas/EA3_04_crud_read_filtros.png`.
 
@@ -443,7 +436,7 @@ db.gatos.find(
 ).sort({ 'alimentacion_config.porciones_diarias_max': -1, nombre: 1 }).limit(5);
 ```
 
-**Resultado esperado:** los 5 gatos con mayor cantidad de porciones diarias, sin el campo `_id`: Kiara, Nala, Luna, Simba y Bella.
+**Resultado esperado:** los 5 gatos con más porciones, ordenados por nombre en caso de empate: Jaspeao, Morocha, Cortazar, Huachimingo y Naruto.
 
 #### `distinct()`
 
@@ -454,8 +447,8 @@ db.gatos.distinct('raza');
 
 **Resultados esperados:**
 
-* Estados: `ACTIVO`, `ADOPTADO` y `FALLECIDO`.
-* Razas: `Mestizo`, `Siamés`, `Naranja`, `Bengalí`, `Persa` y `Angora`.
+* Estados iniciales: `ACTIVO` y `ADOPTADO`.
+* Razas: `Mestizo`, `Azul Ruso`, `Siames`, `Maine Coon`, `Persa`, `British Shorthair` y `Bengali`.
 
 > **Captura pendiente:** guardar como `capturas/EA3_05_crud_read_proyeccion.png`.
 
@@ -467,7 +460,7 @@ db.gatos.distinct('raza');
 
 ```js
 db.gatos.updateOne(
-  { _id: 5 },
+  { _id: 11 },
   {
     $set: { estado_biblioteca: 'ADOPTADO' },
     $inc: { 'alimentacion_config.porciones_diarias_max': 1 }
@@ -475,21 +468,21 @@ db.gatos.updateOne(
 );
 ```
 
-**Resultado esperado:** `matchedCount: 1`, `modifiedCount: 1`. Simba pasa a `ADOPTADO` y sube de 4 a 5 porciones diarias.
+**Resultado esperado:** `matchedCount: 1`, `modifiedCount: 1`. Cortazar (`_id: 11`) pasa a `ADOPTADO` y sube de 4 a 5 porciones diarias.
 
 #### `updateMany()` con `$set` y `$push`
 
 ```js
 db.gatos.updateMany(
-  { personalidad: 'sociable' },
+  { 'salud.alergias': 'Pollo' },
   {
-    $set: { 'salud.esterilizado': true },
-    $push: { personalidad: 'campana_adopcion_2026' }
+    $set: { 'alimentacion_config.dieta_especial': 'Sin pollo - Hipoalergenica' },
+    $push: { personalidad: 'dieta_vigilada_2026' }
   }
 );
 ```
 
-**Resultado esperado:** 4 documentos modificados (`_id` 1, 3, 7 y 8), todos con la nueva etiqueta `campana_adopcion_2026` y esterilización confirmada.
+**Resultado esperado:** 2 documentos modificados (`_id` 1 y 8), con la dieta especial y la etiqueta `dieta_vigilada_2026`.
 
 > **Captura pendiente:** guardar como `capturas/EA3_06_crud_update.png`.
 
@@ -500,10 +493,10 @@ db.gatos.updateMany(
 #### `deleteOne()`
 
 ```js
-db.gatos.deleteOne({ _id: 9 });
+db.gatos.deleteOne({ _id: 10 });
 ```
 
-**Resultado esperado:** `deletedCount: 1`. Se elimina Maki, fallecido.
+**Resultado esperado:** `deletedCount: 1`. Se elimina Maki (`_id: 10`), que estaba activo.
 
 #### `deleteMany()` con condición de negocio
 
@@ -514,11 +507,11 @@ db.gatos.deleteMany({
 });
 ```
 
-**Resultado esperado:** 3 documentos eliminados (`_id` 3, 5 y 8), correspondientes a gatos adoptados sin patologías registradas.
+**Resultado esperado:** 2 documentos eliminados (`_id` 7 y 11), correspondientes a Molly y Cortazar, adoptados sin patologías registradas.
 
 > **Captura pendiente:** guardar como `capturas/EA3_07_crud_delete.png`.
 
-![Bloque DELETE: deleteOne, deleteMany y countDocuments con los 6 registros finales](capturas/EA3_07_crud_delete.png)
+![Bloque DELETE: deleteOne, deleteMany y countDocuments con los 9 registros finales](capturas/EA3_07_crud_delete.png)
 
 ### 4.5 Resumen de resultados
 
@@ -526,18 +519,20 @@ db.gatos.deleteMany({
 |---|---:|---|
 | Creación de colección con validador | 1 | Captura 02 |
 | `insertOne()` inicial | 1 | Captura 01 |
-| `insertOne()` + `insertMany()` del script 02 | 10 | Captura 03 |
-| Consultas de filtros y operadores | 8 bloques | Captura 04 |
+| `insertOne()` + `insertMany()` del script 02 | 12 | Captura 03 |
+| Consultas `find()` | 9 | Captura 04 |
 | Consultas de proyección, orden y `distinct()` | 3 bloques | Captura 05 |
 | `updateOne()` | 1 modificado | Captura 06 |
-| `updateMany()` | 4 modificados | Captura 06 |
+| `updateMany()` | 2 modificados | Captura 06 |
 | `deleteOne()` | 1 eliminado | Captura 07 |
-| `deleteMany()` | 3 eliminados | Captura 07 |
-| Documentos finales en Atlas | 6 | Captura 08 |
+| `deleteMany()` | 2 eliminados | Captura 07 |
+| Documentos finales en Atlas | 9 | Captura 08 |
+
+Las capturas de ejecución deben actualizarse después de correr el script 02, para que coincidan con los datos y resultados esperados descritos aquí.
 
 > **Captura pendiente:** guardar como `capturas/EA3_08_atlas_coleccion_final.png`.
 
-![Vista Browse Collections en MongoDB Atlas con los 6 documentos finales](capturas/EA3_08_atlas_coleccion_final.png)
+![Vista Browse Collections en MongoDB Atlas con los 9 documentos finales](capturas/EA3_08_atlas_coleccion_final.png)
 
 ### 4.6 Desafíos técnicos
 

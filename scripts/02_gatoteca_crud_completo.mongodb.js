@@ -4,7 +4,7 @@
 //
 // Requisitos cubiertos:
 //   - Esquema oficial con validacion $jsonSchema estricta.
-//   - 10 documentos con estados, razas, sexos, edades, alimentacion,
+//   - 12 documentos iniciales con estados, razas, sexos, edades, alimentacion,
 //     personalidad y salud variadas.
 //   - Consultas con rangos, operadores de arreglos, notacion punto,
 //     operador logico, proyeccion, ordenamiento, limite y distinct.
@@ -14,7 +14,7 @@
 // Importante:
 //   Este script vuelve a crear la coleccion para que las pruebas sean
 //   reproducibles. Ejecutar y capturar primero el script 01 si se
-//   necesita evidenciar el primer gato (Milo, _id: 1).
+//   necesita evidenciar el primer gato (Nana, _id: 1).
 // =====================================================================
 
 //Debe estar arriba de cada sentencia
@@ -97,8 +97,8 @@ db.gatos.insertOne({
 });
 
 // ---------------------------------------------------------------------
-// 1.2 insertMany: lote variado de 9 gatos adicionales.
-// Total de la coleccion: 10 documentos.
+// 1.2 insertMany: lote variado de 11 gatos adicionales.
+// Total inicial de la coleccion: 12 documentos.
 // ---------------------------------------------------------------------
 use('gatoteca_db');
 db.gatos.insertMany([
@@ -121,7 +121,7 @@ db.gatos.insertMany([
 
 // ---------------------------------------------------------------------
 // 2.1 Rangos numéricos: porciones diarias entre 3 y 4.
-// Esperado: _id 1, 2, 3, 5, 8 y 9.
+// Esperado: _id 1, 2, 3, 5, 6, 7, 8, 10 y 11.
 // ---------------------------------------------------------------------
 use('gatoteca_db');
 db.gatos.find(
@@ -154,7 +154,7 @@ db.gatos.find(
 
 // ---------------------------------------------------------------------
 // 2.3 Operador $in sobre el arreglo de personalidad.
-// Esperado: _id 1, 3, 7 y 8.
+// Esperado: _id 1, 2, 7 y 12.
 // ---------------------------------------------------------------------
 use('gatoteca_db');
 db.gatos.find(
@@ -170,7 +170,7 @@ db.gatos.find(
 
 // ---------------------------------------------------------------------
 // 2.4 Operador $all: debe contener ambas etiquetas de personalidad.
-// Esperado: _id 1 (Milo).
+// Esperado: _id 1 (Nana).
 // ---------------------------------------------------------------------
 use('gatoteca_db');
 db.gatos.find(
@@ -186,7 +186,7 @@ db.gatos.find(
 
 // ---------------------------------------------------------------------
 // 2.5 Operador $nin: gatos sin las personalidades indicadas.
-// Esperado: _id 2, 4, 5, 6, 9 y 10.
+// Esperado: _id 3, 4, 5, 6, 8, 9, 10 y 11.
 // ---------------------------------------------------------------------
 use('gatoteca_db');
 db.gatos.find(
@@ -202,7 +202,7 @@ db.gatos.find(
 
 // ---------------------------------------------------------------------
 // 2.6 Notación punto sobre subdocumento y arreglo:
-// gatos con chocolate entre sus alimentos prohibidos.
+// gatos con alergia a Pollo.
 // Esperado: _id 1 y 8.
 // ---------------------------------------------------------------------
 use('gatoteca_db');
@@ -220,7 +220,7 @@ db.gatos.find(
 // ---------------------------------------------------------------------
 // 2.7 Notación punto sobre arreglo de subdocumentos:
 // gatos con alguna patología en estado ACTIVA.
-// Esperado: _id 6 (Cleo).
+// Esperado: _id 2 (Trex) y 5 (Naruto).
 // ---------------------------------------------------------------------
 use('gatoteca_db');
 db.gatos.find(
@@ -235,8 +235,8 @@ db.gatos.find(
 );
 
 // ---------------------------------------------------------------------
-// 2.8 Operador lógico $or: gatos ACTIVOS o no esterilizados.
-// Esperado: _id 1, 2, 4, 5, 7 y 10.
+// 2.8 Operador lógico $or: gatos ADOPTADOS o no esterilizados.
+// Esperado: _id 7 y 12.
 // ---------------------------------------------------------------------
 use('gatoteca_db');
 db.gatos.find(
@@ -283,7 +283,7 @@ db.gatos.distinct('raza');
 
 // ---------------------------------------------------------------------
 // 3.1 updateOne con $set y $inc:
-// Simba (_id: 5) pasa a ADOPTADO y sube de 4 a 5 porciones diarias.
+// Cortazar (_id: 11) pasa a ADOPTADO y sube de 4 a 5 porciones diarias.
 // ---------------------------------------------------------------------
 use('gatoteca_db');
 db.gatos.updateOne(
@@ -296,9 +296,9 @@ db.gatos.updateOne(
 
 // ---------------------------------------------------------------------
 // 3.2 updateMany con $set y $push:
-// A todos los gatos con personalidad "sociable" se les confirma la
-// esterilización y se les agrega la etiqueta de campaña de adopción.
-// Esperado: 4 documentos modificados (_id 1, 3, 7 y 8).
+// A los gatos con alergia a Pollo se les agrega una dieta especial
+// y una etiqueta de seguimiento en su personalidad.
+// Esperado: 2 documentos modificados (_id 1 y 8).
 // ---------------------------------------------------------------------
 use('gatoteca_db');
 db.gatos.updateMany(
@@ -315,15 +315,15 @@ db.gatos.updateMany(
 
 // ---------------------------------------------------------------------
 // 4.1 deleteOne: elimina una ficha puntual por su _id.
-// Rocky (_id: 9), fallecido.
+// Maki (_id: 10), activo.
 // ---------------------------------------------------------------------
 use('gatoteca_db');
 db.gatos.deleteOne({ _id: 10 });
 
 // ---------------------------------------------------------------------
 // 4.2 deleteMany: depura fichas de gatos adoptados sin patologías
-// registradas. Esperado: 3 documentos eliminados
-// (_id 3, 5 y 8).
+// registradas. Esperado: 2 documentos eliminados
+// (_id 7 y 11).
 // ---------------------------------------------------------------------
 use('gatoteca_db');
 db.gatos.deleteMany({
@@ -336,6 +336,7 @@ db.gatos.deleteMany({
 // =====================================================================
 use('gatoteca_db');
 db.gatos.countDocuments({});
+// Esperado: 9 documentos finales (12 iniciales menos 3 eliminados).
 
 db.gatos.find(
   {},

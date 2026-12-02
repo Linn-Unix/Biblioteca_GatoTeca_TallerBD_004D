@@ -107,6 +107,8 @@ Integrantes: Aolani Caiguan, Felipe Barra, Isidora Diaz, Renata Orellana
 
 [6.4 Reflexión sobre el uso de IA	19](#6.4-reflexión-sobre-el-uso-de-ia)
 
+[6.5 Complemento para la Evaluación Final Transversal](#6.5-complemento-para-la-evaluación-final-transversal)
+
 [**7\. Anexos	20**](#7.-anexos)
 
 [7.1 Código completo	20](#7.1-código-completo)
@@ -493,6 +495,40 @@ La biblioteca reduce de forma significativa el error humano y ahorra tiempo en t
 ## 6.4 Reflexión sobre el uso de IA {#6.4-reflexión-sobre-el-uso-de-ia}
 
 La IA fue útil para revisar rápidamente el informe contra el código y la pauta, y para detectar contradicciones que se nos habían pasado. Sin embargo, no ejecutó el código: sus observaciones se basaban en leerlo, así que cada una tuvo que comprobarse en los archivos del repositorio o en Oracle. También aprendimos que la IA puede proponer textos completos, pero las evidencias de nuestro propio proceso solo podíamos aportarlas nosotros. 
+
+## 6.5 Complemento para la Evaluación Final Transversal {#6.5-complemento-para-la-evaluación-final-transversal}
+
+La pauta final divide la evaluación entre el encargo grupal (40%) y la defensa individual (60%). Este informe describe el componente Oracle; el informe NoSQL está en [`Informe_GatoTeca_EA3.md`](Informe_GatoTeca_EA3.md). La solución debe presentarse como una integración de ambos modelos, no como una migración de Oracle a MongoDB.
+
+### Indicadores del encargo grupal
+
+| Indicador | Peso | Evidencia del proyecto |
+|---|---:|---|
+| IE1.1.1 | 4% | `RECORD` y `VARRAY` en el resumen de préstamos por socio. |
+| IE1.2.1 | 4% | Cursores explícitos parametrizados y loops anidados por socio y préstamo. |
+| IE1.3.1 | 4% | Excepción Oracle `NO_DATA_FOUND` y excepción de negocio `e_rango_fechas_invalido`. |
+| IE2.1.1 | 4% | `PKG_GATOTECA` incluye procedimientos con parámetros y `sp_generar_multas_masivo` sin parámetros. |
+| IE2.1.2 | 4% | Funciones públicas con y sin parámetros en `PKG_GATOTECA`; las funciones auxiliares quedan privadas. |
+| IE2.2.1 | 6% | Especificación pública y cuerpo privado del package. |
+| IE2.3.1 | 4% | Triggers por fila para préstamos y trigger por sentencia para auditar multas. |
+| IE3.2.1 | 4% | Modelo documental de gatos con subdocumentos, arreglos y validación `$jsonSchema`. |
+| IE3.3.1 | 6% | Operaciones `insertOne`/`insertMany`, lecturas, actualizaciones y eliminaciones en MongoDB. |
+| **Total** | **40%** | |
+
+El ejercicio de PL/SQL se encuentra en [`../database/03_practica_et.sql`](../database/03_practica_et.sql). El cursor exterior puede filtrar por socio y el cursor interior recibe el identificador de socio y el rango de fechas; ambos se procesan con `OPEN`, `FETCH`, `EXIT` y `CLOSE`. El `RECORD` representa una fila de socio o préstamo y el `VARRAY` enumera las categorías fijas de estado y sus contadores. El script consulta datos y no ejecuta DML.
+
+El script se ejecutó localmente en Oracle XE 21c, bajo el esquema `GATOTECADEVELOPER`, y terminó correctamente. La salida incluyó ambas pruebas controladas de excepciones. La práctica no reemplaza los procedimientos reutilizables del package; sirve para demostrar explícitamente los requisitos de tipos compuestos y cursores.
+
+### Indicadores de la defensa individual
+
+| Indicador | Peso | Enfoque para la explicación |
+|---|---:|---|
+| IE1.4.1 | 20% | Justificar la separación entre procedimientos, funciones, package y triggers. |
+| IE2.4.1 | 25% | Explicar cómo el código PL/SQL procesa datos, genera información y reutiliza lógica. |
+| IE3.1.1 | 15% | Comparar ventajas y límites del modelo Oracle relacional y el modelo documental MongoDB según las necesidades de GatoTeca. |
+| **Total** | **60%** | |
+
+El guion de apoyo está en [`Guion_Defensa_Oral.md`](Guion_Defensa_Oral.md). La función `fn_total_gatos_activos` mantiene ese nombre por compatibilidad con el package, pero actualmente cuenta todas las filas de `GATO`, porque la tabla no tiene un atributo de estado.
 
 # 7\. Anexos {#7.-anexos}
 
