@@ -1,10 +1,10 @@
 # Guion de Defensa — Evaluación Final Transversal (máx. 10 minutos)
 ## GatoTeca Full Stack · Oracle PL/SQL + MongoDB · BDY1103
 
-**Integrantes:** Aolani Caiguan · Felipe Barra · Renata Orellana · Isidora Díaz  
+**Integrantes (3):** Aolani Caiguan · Felipe Barra · Renata Orellana  
 **Sección:** 004D · **Docente:** Carlos Orellana · **Rama:** `ef-transversal`
 
-**Regla del instructor (transcripción):** *"Su evaluación final transversal será la integración de sus bases de datos, en una aplicación Full Stack, pueden usar cualquier tecnología que quieran, puede ser una aplicación monolitica o microservicios, se pueden usar herramientas de IA, el proyecto puede ser grupos de 4 personas; tienen que hacer un informe, una presentación y tienen 10 minutos por grupo en la sala; su exposición sera en mi sala en el notebook, pueden usar herramientas de inteligencia artificial, se evaluara la aplicación y código, uno al mismo tiempo, preguntando en donde esta esto, preguntando porqué lo hiciste así, preguntando qué trigger, etc. los objetos que crearon para cada base de datos, todos los objetos que tiene la base de datos tiene que ser utilizados por la aplicación tiene que tener un propósito: ejemplo cursor mostrar una tabla, una función que calcule, un proceso que procese, trigger que se dispare o que bloquee algo; MongoDB integrado con CRUD real; la defensa se revisa app y código; Oracle 19c/21c con SQL Developer o VS Code; cada persona defiende individualmente pero conoce todo el proyecto."*
+**Regla del instructor (transcripción):** *"Su evaluación final transversal será la integración de sus bases de datos, en una aplicación Full Stack, pueden usar cualquier tecnología que quieran, puede ser una aplicación monolitica o microservicios, se pueden usar herramientas de IA, el proyecto puede ser grupos de 3 personas; tienen que hacer un informe, una presentación y tienen 10 minutos por grupo en la sala; su exposición sera en mi sala en el notebook, pueden usar herramientas de inteligencia artificial, se evaluara la aplicación y código, uno al mismo tiempo, preguntando en donde esta esto, preguntando porqué lo hiciste así, preguntando qué trigger, etc. los objetos que crearon para cada base de datos, todos los objetos que tiene la base de datos tiene que ser utilizados por la aplicación tiene que tener un propósito: ejemplo cursor mostrar una tabla, una función que calcule, un proceso que procese, trigger que se dispare o que bloquee algo; MongoDB integrado con CRUD real; la defensa se revisa app y código; Oracle 19c/21c con SQL Developer o VS Code; cada persona defiende individualmente pero conoce todo el proyecto."*
 
 ---
 
@@ -66,15 +66,16 @@ $env:NLS_LANG='AMERICAN_AMERICA.AL32UTF8'
 
 ---
 
-## 1. Guion por bloques — 10:00 con alternancia app ↔ código
+## 1. Guion por bloques — 10:00 con **app usage ↔ source code review** (App ↔ VS Code)
 
+**Formato obligatorio:** alternar uso de `http://localhost:3000` con revisión del código en VS Code. No basta con mostrar resultados: explicar **qué dispara**, **por qué**, **resultado**, **archivo + línea/objeto exacto**.  
 **Nomenclatura:** **[APP]** = mostrar/usar pantalla; **[CÓDIGO]** = abrir archivo y señalar línea/objeto; **[DB]** = evidencia Oracle/Mongo (opcional si sobra tiempo); **[DIJO]** = qué responder.
 
 ### Bloque A — Apertura + arquitectura Full Stack (0:00–1:00)
 
 **[APP 0:00–0:30]** Abrir *Tablero* `GatoTeca · Sistema de gestión`.
 
-> “Somos cuatro; cada uno conoce todo. GatoTeca reutiliza la EP2 (Oracle biblioteca) y EP3 (MongoDB gatos). Construimos **una aplicación Full Stack**: SPA + API + Oracle + MongoDB. Un monolito Node + Express, sin build step. No reimplementamos reglas en JavaScript: la app invoca PL/SQL, transporta JSON y ejecuta CRUD MongoDB.”
+> “Somos tres; cada uno conoce todo. GatoTeca reutiliza la EP2 (Oracle biblioteca) y EP3 (MongoDB gatos). Construimos **una aplicación Full Stack**: SPA + API + Oracle + MongoDB. Un monolito Node + Express, sin build step. No reimplementamos reglas en JavaScript: la app invoca PL/SQL, transporta JSON y ejecuta CRUD MongoDB.”
 
 Mostrar: 12 `Gatos activos`, *Préstamos activos*, *Multas pendientes*, `fn_ef_ingreso_gato`, *Reportes*, `sincronizacion_nosql`, `documentosMongo`, indicadores *Oracle XE* / *MongoDB Atlas*, *Auditoría*.
 
@@ -239,6 +240,40 @@ createIndex({gato.raza:1},{name:'ix_raza'})
 - **Conclusiones; dificultades; referencias.** Dificultades reales ya resueltas: mojibake `NLS_LANG`; `JSON_QUERY` para no escapar arreglo; `NVL(JSON_ARRAYAGG...,JSON_ARRAY())`; `DUP_VAL_ON_INDEX`; `SUBSTR(SQLERRM)` `ORA-00984`; `SQL%ROWCOUNT`; `CURRVAL` misma sesión; `Int32`/`Double`; `_id` int; validator; `replaceOne` vs `insertOne`; trigger mutating table; `SYSDATE` fechas; `NLS`.
 - **Cierre:** “Oracle calcula y valida; MongoDB publica y consulta; la app Full Stack orquesta; `RECORD/VARRAY/cursores/loops/excepciones/funciones/procedimientos/paquetes/triggers`, `$jsonSchema`, CRUD + agregaciones, cola idempotente `sp_encolar_reporte`, `_id=id_reporte`, `replaceOne`, `sp_marcar_sincronizado`; trigger fila vs sentencia; bloqueo + auditoría.”
 
+### Cuadro resumen por integrante — qué archivo abrir y qué decir
+
+**Equipo de 3; grupo total 10:00; defensa individual.** Cada integrante puede responder cualquier parte; rotar **[APP] ↔ [CÓDIGO]** dentro del bloque. **Reparto sugerido sin contar reserva:** Integrante 1 app + acceso + integración; Integrante 2 Oracle PL/SQL + triggers; Integrante 3 MongoDB + pruebas + arquitectura. **Tiempo por integrante en los 9:30 minutos útiles:** `3:10` aprox.; mantener la agenda `A–F` como reparto temático si el tiempo no obliga a rotar por persona.
+
+| Archivo abrir | Qué objeto señalar | Qué decir (app + por qué + resultado) |
+|---|---|---|
+| `app/public/index.html` | `#view`, `#db-trace`, `#modal-root`, `#toast-root`, nav `data-view`, `seguridad`, `mongo`, `reportes`. | SPA servida por Express; 8 vistas; `DB_TRACE` muestra objeto de BD; app usage + VS Code alternado. |
+| `app/public/app.js` | `api()`, `showView`, `renderDashboard`, `renderPrestamos`, `renderAlimentacion`, `renderGatos`, `renderReportes`, `renderMongo`, `renderAuditoria`, `renderSeguridad`, `renderVarrayResult`, `renderSecurityResult`, `openModal`, `toast`. | Qué pantalla dispara qué endpoint; renderiza resultado; no reimplementa reglas; errores `ORA-200xx`. |
+| `app/public/styles.css` | `.db-trace`, `.stat`, `.card`, `.table`, `.modal`, responsive. | No relevante para objetos DB; apoyo visual. |
+| `app/server.js` | `app.use('/api',api)`, `app.use(express.static(...))`, `PORT`, JSON error handler, SPA fallback. | Backend + frontend un solo monolito; `npm start`. |
+| `app/src/api.js` | `POST /api/auth/login`, `POST /api/auth/desbloquear`, `GET /api/auth/usuarios`, `GET /api/auth/auditoria`, `GET /api/gatos/varray/:raza`, `GET /api/gatos/buscar/:nombre`, `GET /api/promedio-seguro`, `GET /api/gatos/:id/perfil`, `POST /api/gatos/:id/estado`, `POST /api/prestamos`, `POST /api/prestamos/:id/devolucion`, `POST /api/multas/:id/pagar`, `POST /api/multas/masivo`, `POST /api/alimentaciones`, `POST /api/reportes/generar`, `GET /api/reportes/:id/payload`, `POST /api/reportes/:id/encolar`, `POST /api/sync`, `GET/POST/PATCH/DELETE /api/mongo...`, `GET /api/mongo/gatos`, `GET /api/mongo/agregaciones`, `GET /api/auditoria`. | Cada route invoca objeto Oracle/Mongo exacto; `call`, `transaction`, `callWithOutput`, `callReturning`, `fail`, `loginFail`. |
+| `app/src/oracle.js` | `getPool`, `all`, `one`, `call`, `transaction`, `callReturning`, `callWithOutput`, `dbError`, `oracledb`. | `GatoTecaDeveloper`, `XEPDB1`, `BEGIN pkg...END;`, commit/rollback; errores `errorNum`. |
+| `app/src/mongo.js` | `MongoClient`, `getDb`, `getReportes`, `ensureSchema`, `reporteSchema`, `uq_gato_periodo`, `mongoStatus`, `mongoError`, `Int32`, `Double`. | `$jsonSchema`, validation strict, `gatos`, `reportes_consumo`, CRUD + agregación, `MONGODB_URI`. |
+| `database/01_gatoteca_init.sql` | `GATO`, `RAZA`, `ALIMENTACION`, `ALIMENTO`, `PRESTAMO`, `EJEMPLAR`, `MULTA`, `SOCIO`, `EMPLEADO`, `LIBRO`, `AUD_GATOTECA`, `seq_*`, seeds. | Oracle relacional EP2 reutilizado; `NLS_LANG`. |
+| `database/02_objetos_apoyo.sql` | secuencias/auditoría re-ejecutables, `seq_prestamo`, `seq_multa`, `seq_alimentacion`, `aud_gatoteca`. | Precondiciones EP2, sin romper. |
+| `database/03_ef_esquema.sql` | `gato.estado_biblioteca`, `SALUD_GATO`, `PATOLOGIA_GATO`, `REPORTE_GATO`, `SINCRONIZACION_NOSQL`, `AUD_REPORTE`, `seq_reporte_gato`, `seq_sincronizacion`, `uq_reporte_periodo`. | Modelo EF; payload; cola; trigger audit. |
+| `database/04_ef_acceso.sql` | `EF_USUARIOS_SISTEMA`, `EF_USUARIOS_AUDITORIA`, `SEQ_EF_USUARIOS`, SHA-256 `password_hash`, checks, seeds. | Login + bloqueo; 3 intentos; `admin_gatoteca`, `bibliotecario`; no `.env`. |
+| `packages/pkg_gatoteca.sql` | `sp_registrar_prestamo`, `sp_devolucion_ejemplar`, `sp_registrar_alimentacion`, `fn_calcular_multa`, `fn_total_gatos_activos`, `sp_generar_multas_masivo`, `registrar_multa`, `fn_dias_atraso`, `fn_total_alimentacion`, `c_*`. | Reutilizar procedimientos/funciones con/sin parámetros; `$500`; `1..5`; `7 días`. |
+| `packages/pkg_reportes_gatoteca.sql` | `t_gato_rec`, `t_gatos_varray`, `c_gatos`, `c_consumo`, `e_*`, `fn_gatos_por_raza`, `fn_gato_por_nombre`, `fn_promedio_seguro`, `fn_promedio`, `fn_estado_salud`, `fn_json_perfil_gato`, `sp_generar_reporte_consumo`, `sp_encolar_reporte`, `sp_marcar_sincronizado`. | RECORD + VARRAY + cursores + nested loops + excepciones; JSON; outbox; `replaceOne`. |
+| `packages/pkg_ef_seguridad.sql` | `t_usuario_rec`, `fn_usuario_rec_vacio`, `fn_crear_usuario_rec`, `fn_construir_usuario_rec`, `fn_hash_sha256`, `pr_registrar_intento_fallido`, `pr_auditar_autonomo`, `sp_ef_autenticar_usuario`, `sp_ef_desbloquear_usuario`. | Constructor público + privado; login; `SHA256`; `ORA-20040/41/42/43`; `PRAGMA AUTONOMOUS_TRANSACTION`. |
+| `triggers/tgr_gatoteca.sql` | `trg_prestamo_bir`, `trg_prestamo_estado_ejemplar`, `trg_multa_aud_stmt`. | `BEFORE INSERT`, `AFTER`, `FOR EACH ROW`, sentencia; `ORA-20030`, `PRESTADO/DISPONIBLE`, audit. |
+| `triggers/trg_ef_gatoteca.sql` | `trg_ef_reporte_fila`, `trg_ef_alimentacion_sentencia`. | `reporte_gato` FILA; `alimentacion` SENTENCIA; `INSERT/UPDATE/DELETE`; `aud_reporte`. |
+| `triggers/trg_ef_acceso.sql` | **`trg_ef_bloqueo_usuario`** `BEFORE UPDATE OF intentos_fallidos`, `FOR EACH ROW`. | `:NEW.intentos_fallidos >=3`; `BLOQUEADA`; `fecha_bloqueo`; `CUENTA_BLOQUEADA`; no `ORA-04091`. |
+| `functions/fn_ef_ingreso_gato.sql` | `fn_ef_ingreso_gato`. | Gasto `cantidad*precio`, `p_dias`, `SYSDATE`, `0`, `ORA-20015`. |
+| `procedures/sp_ef_actualizar_estado_gato.sql` | `sp_ef_actualizar_estado_gato`. | `ACTIVO/ADOPTADO/FALLECIDO`; `ORA-20011`, `ORA-20012`. |
+| `scripts/01_primer_insert.mongodb.js` | `gatos`, `$jsonSchema`, `validationLevel`, `validationAction`, `insertOne`. | EP3 no se rompe. |
+| `scripts/02_gatoteca_crud_completo.mongodb.js` | CRUD + agregaciones `gatos`. | EP3 intacto. |
+| `scripts/03_ef_reportes_crud.mongodb.js` | `reportes_consumo`, `$jsonSchema`, `uq_gato_periodo`, `insertOne`, `insertMany`, `find`, `aggregate`, `updateOne`, `updateMany`, `deleteOne`, `deleteMany`, `$elemMatch`, `$unwind`, `$group`. | EF Mongo; no romper `gatos`. |
+| `anexos/pruebas_ef.sql` | **P1–P24**, P19b. | Pruebas verificadas + limpieza + restauración. |
+| `anexos/pruebas.sql` | EP2. | Regresiones `pkg_gatoteca`. |
+| `docs/Informe_EF.md` | §1–§16, **a–p**, `IE1.1.1`, `IE1.2.1`, `IE1.3.1`, `IE2.1.1`, `IE2.1.2`, `IE2.2.1`, `IE2.3.1`, `IE3.2.1`, `IE3.3.1`, `IE1.4.1`, `IE2.4.1`, `IE3.1.1`. | Los **12** indicadores oficiales + informe. |
+| `docs/Presentacion_EF.md` | Láminas, checklist **a–h**, Lámina 10b, agenda. | Presentación. |
+| `docs/capturas/*.png` | `01_...`, `09_bloqueo_3_intentos`. | Evidencia. |
+
 ### Cierre 9:30–10:00 — minuto reserva
 
 Si sobra tiempo, mostrar uno: `GET /api/reportes/1/payload`, `GET /api/gatos/1/perfil`, `aud_reporte`, `sincronizacion_nosql`, `ORA-20030`, `ORA-20013`, `ORA-20014`, `ORA-20004`, `ORA-20012`, `uq_gato_periodo`, `Ñaña`. Si no, responder preguntas. **No iniciar nada que no pueda terminar.**
@@ -331,7 +366,7 @@ Si sobra tiempo, mostrar uno: `GET /api/reportes/1/payload`, `GET /api/gatos/1/p
 
 Cada integrante debe poder responder, sin apuntar al compañero:
 
-- Requisitos Full Stack + MongoDB CRUD + objetos visibles + defensa individual + 10 min + grupo 4 + rúbrica **a** portada, **b** problema, **c** objetivos, **d** alcance/arquitectura, **e** modelo relacional, **f** modelo documental, **g** tipos, **h** cursores, **i** excepciones, **j** standalone, **k** paquete, **l** triggers, **m** integración, **n** CRUD, **o** pruebas, **p** conclusiones; presentación **a–h**; informe **a–p**. 
+- Requisitos Full Stack + MongoDB CRUD + objetos visibles + defensa individual + 10 min + grupo de 3 + rúbrica **a** portada, **b** problema, **c** objetivos, **d** alcance/arquitectura, **e** modelo relacional, **f** modelo documental, **g** tipos, **h** cursores, **i** excepciones, **j** standalone, **k** paquete, **l** triggers, **m** integración, **n** CRUD, **o** pruebas, **p** conclusiones; presentación **a–h**; informe **a–p**. 
 - Cómo reinstalar (`NLS_LANG`, orden SQL, `.env`, `npm`, `npm start`); cómo depurar `GET /api/health`, `GET /api/bootstrap`, `dbError`, `mongoStatus`, logs `gatoteca_server.log`, `node --check`, `USER_ERRORS`, `USER_TAB_COLUMNS`, `USER_OBJECTS`, `V$SESSION`, `DBMS_OUTPUT`, `aud_*`. 
 - Estado actual DB (12 `ACTIVO`, 12 reportes `_id`1–12, cola `ENVIADO`, periodo `2026-11-11..2026-12-11`, valores `Nana 4/4900/3/SANO`, `Ñaña`, `Mestizo→9`, `SIN_DATOS`, `CRONICO`, `EN_TRATAMIENTO`, `total_porciones`, `total_gastado`, `num_alimentaciones`, `promedio`, `detalle`, `generado_en`, `sincronizado`, `origen`). 
 - Qué no se hizo y por qué: no Change Streams; no autenticación/web de producción; no despliegue; no histórico; no microservicios; no reescribir `pkg_gatoteca.fn_total_gatos_activos`; no tocar `main`; `.vscode` no commit. *Sí se hizo login Oracle + trigger `trg_ef_bloqueo_usuario` + desbloqueo + auditoría + demo app + pruebas + capturas.*

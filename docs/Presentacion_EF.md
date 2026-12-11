@@ -19,8 +19,8 @@
 Sección 004D  
 Docente: Carlos Orellana
 
-**Integrantes:**  
-Aolani Caiguan · Felipe Barra · Renata Orellana · Isidora Díaz
+**Integrantes (3):**  
+Aolani Caiguan · Felipe Barra · Renata Orellana
 
 ### Visual sugerido
 
@@ -556,6 +556,6 @@ Taller de Base de Datos · BDY1103 · Sección 004D
 | `RECORD`, `VARRAY`, cursores, loops, excepciones | 7–8 | 1 min | app *Gatos→VARRAY/Buscar/Promedio*; `t_gato_rec`, `t_gatos_varray`, `c_gatos`, `c_consumo`, `e_*`, `ORA-200xx`. |
 | Paquete + standalone + triggers | 9–10 | 1.5 min | app Préstamos, Alimentación, Reportes, Gatos; `pkg_gatoteca`, `pkg_reportes_gatoteca`, `pkg_ef_seguridad`, `fn_ef_ingreso_gato`, `sp_ef_actualizar_estado_gato`, `trg_ef_reporte_fila`, `trg_ef_alimentacion_sentencia`, `trg_prestamo_bir`, `trg_multa_aud_stmt`; Auditoría. |
 | Oracle→Mongo + CRUD + agregaciones + `$jsonSchema` | 11 | 2 min | `POST /api/reportes/generar`, `POST /api/sync`, `replaceOne`; `reportes_consumo`; `gatos`; CRUD; `aggregate`; `sp_encolar_reporte`, `sp_marcar_sincronizado`; `uq_gato_periodo`. |
-| Pruebas + cierre | 12–14 | 1.5 min | **P1–P24** + P19b; `node --check`; capturas; `docs/Informe_EF.md` **a–p + IE1.1.1–IE3.3.1**; conclusiones. |
+| Pruebas + cierre | 12–14 | 1.5 min | **P1–P24** + P19b; `node --check`; capturas; `docs/Informe_EF.md` **a–p + 12 indicadores oficiales**; conclusiones. |
 
 **Corta en vivo si no alcanza:** quitar Playground opcional; `sp_generar_multas_masivo`; objetos EP2 secundarios. **Mantener:** login 3 intentos + reset, VARRAY→tabla, función, procedimiento, trigger bloquea, trigger audita, sync, CRUD Mongo, agregación, `$jsonSchema`.
