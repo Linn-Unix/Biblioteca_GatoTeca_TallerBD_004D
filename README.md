@@ -1,6 +1,6 @@
 # GatoTeca - Sistema de Gestión de Biblioteca y Café de Gatos
 
-Repositorio de la asignatura **Taller de Base de Datos (BDY1103)**. Reúne la implementación relacional en Oracle SQL/PL/SQL de la Evaluación Parcial 2 y el diseño e implementación NoSQL en MongoDB Atlas de la Evaluación Parcial 3.
+Repositorio de la asignatura **Taller de Base de Datos (BDY1103)**. Reúne la implementación relacional en Oracle SQL/PL/SQL de la Evaluación Parcial 2, el diseño e implementación NoSQL en MongoDB Atlas de la Evaluación Parcial 3 y la integración de ambos mundos en la Evaluación Final Transversal.
 
 GatoTeca es un establecimiento que combina el préstamo de libros con un espacio de convivencia y alimentación de gatos. La EP3 modela la **gestión de los gatos de la biblioteca** en una colección documental única llamada `gatos`, dentro de la base de datos `gatoteca_db`.
 
@@ -20,6 +20,13 @@ GatoTeca es un establecimiento que combina el préstamo de libros con un espacio
 ---
 
 ## Tecnologías Utilizadas
+
+### Evaluación Final Transversal (Oracle + MongoDB)
+* Oracle Database 21c Express Edition
+* PL/SQL avanzado: `RECORD`, `VARRAY`, cursores, loops, excepciones, paquetes y triggers
+* MongoDB Atlas
+* JSON generado desde Oracle (`JSON_OBJECT`, `JSON_ARRAYAGG`, `JSON_QUERY`)
+* MongoDB Playground (`.mongodb.js`) y `$jsonSchema`
 
 ### Evaluación Parcial 3 (NoSQL)
 * MongoDB Atlas
@@ -42,11 +49,17 @@ GatoTeca es un establecimiento que combina el préstamo de libros con un espacio
 .
 ├── scripts/
 │   ├── 01_primer_insert.mongodb.js
-│   └── 02_gatoteca_crud_completo.mongodb.js
+│   ├── 02_gatoteca_crud_completo.mongodb.js
+│   └── 03_ef_reportes_crud.mongodb.js
 ├── anexos/
 │   ├── esquema_gato.json
-│   └── pruebas.sql
+│   ├── reporte_consumo_ejemplo.json
+│   ├── pruebas.sql
+│   └── pruebas_ef.sql
 ├── docs/
+│   ├── Informe_EF.md
+│   ├── Presentacion_EF.md
+│   ├── Guion_Defensa_EF.md
 │   ├── Informe_GatoTeca_EA3.md
 │   ├── Guion_Defensa_Oral.md
 │   ├── Informe_GatoTeca_004D.md
@@ -54,11 +67,18 @@ GatoTeca es un establecimiento que combina el préstamo de libros con un espacio
 ├── database/
 │   ├── 01_gatoteca_init.sql
 │   ├── 02_objetos_apoyo.sql
+│   ├── 03_ef_esquema.sql
 │   └── creacion_usuarios.sql
 ├── packages/
-│   └── pkg_gatoteca.sql
+│   ├── pkg_gatoteca.sql
+│   └── pkg_reportes_gatoteca.sql
+├── functions/
+│   └── fn_ef_ingreso_gato.sql
+├── procedures/
+│   └── sp_ef_actualizar_estado_gato.sql
 ├── triggers/
-│   └── tgr_gatoteca.sql
+│   ├── tgr_gatoteca.sql
+│   └── trg_ef_gatoteca.sql
 ├── .env.example
 ├── .gitignore
 └── README.md
@@ -302,14 +322,120 @@ El repositorio conserva la implementación relacional de GatoTeca, modelada en 3
 #### Triggers (`TRG_`)
 * `trg_horario_prestamo`: bloquea préstamos fuera del horario comercial.
 * `trg_valida_ejemplar_disponible`: verifica que el ejemplar esté disponible.
-* `trg_estado_ejemplar`: actualiza el estado del ejemplar al prestar o devolver.
-* `trg_multa_devolucion`: genera o recalcula la multa al registrar una devolución atrasada.
+* `trg_prestamo_bir`: bloquea el préstamo si el ejemplar no está `DISPONIBLE` (`ORA-20030`) o no existe (`ORA-20032`). `pkg_gatoteca.sp_registrar_prestamo` verifica antes y responde `ORA-20013` / `ORA-20012`.
+* `trg_prestamo_estado_ejemplar`: actualiza el estado del ejemplar al prestar o devolver.
+* `trg_multa_aud_stmt`: registra auditoría por sentencia sobre `multa`. La multa por atraso (`fn_calcular_multa`, `$500` diarios) la inserta/actualiza `registrar_multa`, procedimiento privado llamado por `pkg_gatoteca.sp_devolucion_ejemplar`.
 
 ### Instalación y pruebas EP2
 
 1. Ejecutar `database/01_gatoteca_init.sql` para crear el esquema y los datos de prueba.
 2. Ejecutar `database/02_objetos_apoyo.sql` y los scripts de `packages/` y `triggers/`.
 3. Ejecutar `anexos/pruebas.sql` para validar el comportamiento de funciones, procedimientos, paquetes y triggers.
+
+---
+
+## Evaluación Final Transversal: integración Oracle + MongoDB
+
+La EF integra los dos modelos de las evaluaciones anteriores en un flujo único:
+
+> **Oracle calcula el reporte de consumo y salud por gato; MongoDB lo publica como documento validado.**
+
+### Aplicación Full Stack (`app/`)
+
+Monolito **Node.js + Express 5 + SPA vanilla JS** (sin build step); **Oracle 19c/21c** vía `oracledb` (thin); **MongoDB** vía `mongodb`. Un comando levanta backend + frontend en `http://localhost:3000`. Aplicación `GatoTeca · Sistema de gestión`; vistas **Tablero · Préstamos · Alimentación · Gatos y salud · Reportes · MongoDB · Auditoría**; API `/api`; todos los objetos tienen propósito visible; CRUD real en `reportes_consumo`; sincronización Oracle→Mongo `PENDIENTE`→`replaceOne` upsert→`ENVIADO`. Reutiliza `pkg_gatoteca`, `pkg_reportes_gatoteca`, triggers, `gatos` + `reportes_consumo`. Detalle y verificación en `docs/Informe_EF.md` §1.1, §8–§10; defensa `docs/Guion_Defensa_EF.md` (10 min, app ↔ código, individual).
+
+```bash
+# 1) Instalar/verificar Oracle EF (SQL*Plus / SQL Developer / VS Code)
+#    con NLS_LANG=AMERICAN_AMERICA.AL32UTF8:
+#    database/01 -> database/02 -> database/03 -> packages ->
+#    functions -> procedures -> triggers/tgr_gatoteca.sql -> triggers/trg_ef_gatoteca.sql
+# 2) .env raíz con MONGODB_URI=mongodb+srv://...   (no commitear)
+#    opcional ORACLE_USER ORACLE_PASSWORD ORACLE_CONNECT_STRING
+#    ORACLE_USER=GatoTecaDeveloper  ORACLE_PASSWORD=GatoTeca2026
+#    ORACLE_CONNECT_STRING=localhost:1521/XEPDB1  MONGODB_DB=gatoteca_db
+cd app
+npm install
+npm start          # http://localhost:3000   (npm run dev opcional)
+```
+
+```text
+Ciclo demo:
+Préstamos crear/devolver/multa/pago · Alimentación 1–5 ·
+Gatos VARRAY/RECORD/perfil/estado/fn_ef_ingreso_gato ·
+Reportes generar periodo + raza + encolar ·
+MongoDB sincronizar + CRUD + agregaciones ·
+Auditoría trg_ef_reporte_fila (FILA) + trg_ef_alimentacion_sentencia (SENTENCIA)
+```
+
+**Pruebas:** `anexos/pruebas_ef.sql` (18), `anexos/pruebas.sql` (EP2), `node --check app/server.js`, `node --check app/src/*.js`, `node --check app/public/app.js`. Script Mongo opcional: `scripts/03_ef_reportes_crud.mongodb.js`.
+
+### Proceso central
+
+1. `pkg_reportes_gatoteca.sp_generar_reporte_consumo(fecha_inicio, fecha_fin)` recorre los gatos activos y sus alimentaciones.
+2. Calcula porciones, gasto, número de alimentaciones, promedio y estado de salud (`SANO`, `EN_TRATAMIENTO`, `CRONICO`, `SIN_DATOS`).
+3. Construye un documento JSON con la ficha del gato, el periodo, los totales y el detalle de alimentaciones.
+4. Guarda el reporte en `REPORTE_GATO` y lo encola en `SINCRONIZACION_NOSQL`.
+5. El payload se carga en la colección `reportes_consumo` de MongoDB.
+6. La sincronización se confirma con `sp_marcar_sincronizado`.
+
+### Objetos PL/SQL incorporados
+
+| Requisito | Implementación |
+|---|---|
+| `RECORD` | `pkg_reportes_gatoteca.t_gato_rec` |
+| `VARRAY` | `pkg_reportes_gatoteca.t_gatos_varray` |
+| Cursores con parámetros | `c_gatos`, `c_consumo` |
+| Loops anidados | Gatos → alimentaciones |
+| Excepciones de usuario | `e_sin_gatos`, `e_sin_consumo`, `e_periodo_invalido`, `e_reporte_duplicado` |
+| Excepciones predefinidas | `NO_DATA_FOUND`, `TOO_MANY_ROWS`, `DUP_VAL_ON_INDEX`, `ZERO_DIVIDE` |
+| Paquete | `pkg_reportes_gatoteca` (especificación + cuerpo) |
+| Función standalone | `fn_ef_ingreso_gato` |
+| Procedimiento standalone | `sp_ef_actualizar_estado_gato` |
+| Trigger de fila | `trg_ef_reporte_fila` sobre `reporte_gato` |
+| Trigger de sentencia | `trg_ef_alimentacion_sentencia` sobre `alimentacion` |
+
+### Tablas y secuencias nuevas
+
+* `SALUD_GATO`: esterilización y alergias.
+* `PATOLOGIA_GATO`: tipo, nombre, fecha y estado de cada patología.
+* `REPORTE_GATO`: totales por gato y periodo, con `payload_json`.
+* `SINCRONIZACION_NOSQL`: cola de payloads hacia MongoDB.
+* `AUD_REPORTE`: auditoría de los triggers de fila y de sentencia.
+* `SEQ_REPORTE_GATO` y `SEQ_SINCRONIZACION`.
+
+### Instalación y pruebas
+
+El orden es obligatorio:
+
+```text
+@database/01_gatoteca_init.sql
+@database/02_objetos_apoyo.sql
+@database/03_ef_esquema.sql
+@packages/pkg_gatoteca.sql
+@packages/pkg_reportes_gatoteca.sql
+@functions/fn_ef_ingreso_gato.sql
+@procedures/sp_ef_actualizar_estado_gato.sql
+@triggers/tgr_gatoteca.sql
+@triggers/trg_ef_gatoteca.sql
+@anexos/pruebas_ef.sql
+```
+
+Luego, en MongoDB for VS Code conectado a `gatoteca_db`:
+
+```text
+scripts/03_ef_reportes_crud.mongodb.js
+```
+
+`anexos/pruebas_ef.sql` cubre 18 casos: `RECORD`, `VARRAY`, cursores, `ZERO_DIVIDE`, JSON, generación de reportes, duplicados, periodo inválido, gato sin consumo, `NO_DATA_FOUND`, `TOO_MANY_ROWS`, cola de sincronización, triggers de fila y sentencia, objetos standalone y marcado de sincronización.
+
+### Documentación de la EF
+
+* Informe: `docs/Informe_EF.md`
+* Presentación: `docs/Presentacion_EF.md`
+* Guion de defensa: `docs/Guion_Defensa_EF.md`
+* Pruebas Oracle: `anexos/pruebas_ef.sql`
+* Payload de ejemplo: `anexos/reporte_consumo_ejemplo.json`
+* CRUD MongoDB: `scripts/03_ef_reportes_crud.mongodb.js`
 
 ---
 

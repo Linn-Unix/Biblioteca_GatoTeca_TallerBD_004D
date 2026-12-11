@@ -1,0 +1,45 @@
+{
+  "_id": 1,
+  "gato": {
+    "id_gato": 1,
+    "nombre": "Nana",
+    "raza": "Mestizo",
+    "sexo": "H",
+    "estado_biblioteca": "ACTIVO"
+  },
+  "periodo": {
+    "inicio": "2026-11-11",
+    "fin": "2026-12-11"
+  },
+  "consumo": {
+    "total_porciones": 4,
+    "total_gastado": 4900,
+    "num_alimentaciones": 3,
+    "promedio_por_visita": 1633.33
+  },
+  "estado_salud": "SANO",
+  "detalle_alimentaciones": [
+    {
+      "fecha": "2026-11-21",
+      "alimento": "Pate de Pollo",
+      "cantidad": 1,
+      "precio": 1500,
+      "subtotal": 1500
+    },
+    {
+      "fecha": "2026-11-22",
+      "alimento": "Snack de Atun",
+      "cantidad": 2,
+      "precio": 800,
+      "subtotal": 1600
+    },
+    {
+      "fecha": "2026-12-10",
+      "alimento": "Sobre de Salmon",
+      "cantidad": 1,
+      "precio": 1800,
+      "subtotal": 1800
+    }
+  ],
+  "generado_en": "2026-12-11T18:18:35"
+}
