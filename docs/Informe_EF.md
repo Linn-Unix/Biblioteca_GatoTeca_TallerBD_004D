@@ -52,7 +52,7 @@ La solución demuestra, en un solo flujo, los objetos exigidos: `RECORD`, `VARRA
 
 Además de los scripts reproducibles, la EF incorpora una **aplicación Full Stack** (frontend + backend, monolito en **Node.js + Express**, sin build step; tecnología elegida libremente, con herramientas de IA permitidas por la pauta). Un único proceso (`npm start` desde `app/`, puerto 3000) sirve la SPA `GatoTeca · Sistema de gestión`, expone la API REST bajo `/api`, ejecuta PL/SQL real contra **Oracle 19c/21c** (`oracledb`, modo thin, sin Instant Client) y opera **MongoDB** (`mongodb`, CRUD real, conexión vía `MONGODB_URI`, base `gatoteca_db`).
 
-* **Frontend** (`app/public/`, vanilla JS + CSS servido por Express): barra lateral con 7 vistas — **Tablero**, **Préstamos**, **Alimentación**, **Gatos y salud**, **Reportes**, **MongoDB**, **Auditoría**; tablero KPI; formularios con validación; modales; toasts; filtros; indicadores de conexión Oracle/MongoDB.
+* **Frontend** (`app/public/`, vanilla JS + CSS servido por Express): barra lateral con 8 vistas — **Tablero**, **Préstamos**, **Alimentación**, **Gatos y salud**, **Reportes**, **MongoDB**, **Auditoría**, **Acceso / Seguridad**; tablero KPI; formularios con validación; modales; toasts; filtros; indicadores de conexión Oracle/MongoDB; panel `DB_TRACE` con objetos de BD; login + bloqueo tras 3 intentos + desbloqueo + auditoría de acceso; `MongoDB` muestra `reportes_consumo` + `gatos`.
 * **Backend** (`app/server.js`, `app/src/oracle.js`, `app/src/mongo.js`, `app/src/api.js`): pool Oracle, transacciones, validator e índices MongoDB, y todos los endpoints.
 
 **Cada objeto de base de datos tiene un uso visible en la aplicación:**
@@ -127,7 +127,7 @@ Diseñar e implementar un proceso integrado entre Oracle PL/SQL y MongoDB que ge
 
 ### 4.1 Alcance incluido
 
-* **Aplicación Full Stack** (`app/`): SPA frontend (7 vistas, formularios, modales, toasts, filtros) + backend Express 5 + API REST `/api`; integración real con Oracle (`oracledb`) y MongoDB (`mongodb`); conexión con el resto de la EP2 (préstamos, multas, alimentación, auditoría) y EP3 (`gatos`, con `reportes_consumo` nuevo); `npm start`.
+* **Aplicación Full Stack** (`app/`): SPA frontend (8 vistas, formularios, modales, toasts, filtros) + backend Express 5 + API REST `/api`; integración real con Oracle (`oracledb`) y MongoDB (`mongodb`); conexión con el resto de la EP2 (préstamos, multas, alimentación, auditoría) y EP3 (`gatos`, con `reportes_consumo` nuevo); `npm start`.
 * Scripts SQL/PL/SQL reproducibles en Oracle 19c/21c.
 * Esquema relacional extendido y datos de prueba de salud.
 * Paquete `PKG_REPORTES_GATOTECA` con la lógica del reporte.
@@ -143,7 +143,7 @@ Diseñar e implementar un proceso integrado entre Oracle PL/SQL y MongoDB que ge
 
 * Migración histórica completa de Oracle a MongoDB.
 * Sincronización en tiempo real mediante Change Streams (la sincronización se dispara por `POST /api/sync`, manualmente o por el operador; no hay worker permanente).
-* Autenticación y autorización de usuarios finales.
+* **Login Oracle con bloqueo tras 3 intentos fallidos, rol, auditoría y desbloqueo incluido.** *(Paquete `PKG_EF_SEGURIDAD`, `EF_USUARIOS_SISTEMA`, `EF_USUARIOS_AUDITORIA`, `trg_ef_bloqueo_usuario`, app `Acceso / Seguridad`.)* *Fuera de alcance:* autenticación web de producción, SSO, OAuth, JWT, RBAC completo, MFA, recuperación de contraseña, cifrado en tránsito/reposo adicional, políticas de contraseña reales.
 * Despliegue en producción / hospedaje público.
 
 ### 4.3 Arquitectura
@@ -197,7 +197,7 @@ Ciclo principal:
 
 ## 5. Modelo relacional de la EF
 
-El script `database/03_ef_esquema.sql` se ejecuta después de `01_gatoteca_init.sql` y `02_objetos_apoyo.sql`. Es idempotente: elimina y recrea solo sus propios objetos.
+El script `database/03_ef_esquema.sql` se ejecuta después de `01_gatoteca_init.sql` y `02_objetos_apoyo.sql`. Es idempotente: elimina y recrea solo sus propios objetos. El script `database/04_ef_acceso.sql` se ejecuta después de la EF y agrega `EF_USUARIOS_SISTEMA`, `EF_USUARIOS_AUDITORIA`, `SEQ_EF_USUARIOS`, seeds demo e índice; es re-ejecutable y no sobrescribe intentos ni claves existentes.
 
 ### 5.1 Cambio en la tabla `GATO`
 
@@ -222,6 +222,8 @@ El script verifica `USER_TAB_COLUMNS` antes de alterar, por lo que puede repetir
 | `REPORTE_GATO` | Reporte agregado por gato y periodo | PK `id_reporte`, única `(id_gato, periodo_inicio, periodo_fin)` |
 | `SINCRONIZACION_NOSQL` | Cola de payloads hacia MongoDB | PK `id_sync`, estado `PENDIENTE/ENVIADO/ERROR` |
 | `AUD_REPORTE` | Auditoría de triggers | PK `id_aud` IDENTITY, nivel `FILA/SENTENCIA` |
+| `EF_USUARIOS_SISTEMA` *(script 04)* | Usuarios del sistema y bloqueo | PK `id_usuario`, `username UNIQUE`, `password_hash` SHA-256, `rol`, `intentos_fallidos 0..3`, `estado_cuenta ACTIVA/BLOQUEADA`, `fecha_bloqueo`, `ultimo_acceso` |
+| `EF_USUARIOS_AUDITORIA` *(script 04)* | Auditoría de acceso | PK `id_aud` IDENTITY, `id_usuario`, `username`, `evento`, `detalle`, `fecha`, `usuario_bd` |
 
 ### 5.3 Diccionario de datos principal
 
@@ -275,6 +277,24 @@ La restricción `UNIQUE (id_gato, periodo_inicio, periodo_fin)` es la que permit
 | `fecha_creacion` | `DATE` | Alta en la cola |
 | `fecha_envio` | `DATE` | Confirmación de carga |
 | `mensaje_error` | `VARCHAR2(400)` | Detalle de fallo |
+
+#### `EF_USUARIOS_SISTEMA`
+
+| Columna | Tipo | Descripción |
+|---|---|---|
+| `id_usuario` | `NUMBER(8)` | PK, `SEQ_EF_USUARIOS` |
+| `username` | `VARCHAR2(50)` | Único; comparación `UPPER(username)` |
+| `password_hash` | `VARCHAR2(64)` | SHA-256 hex; contraseña nunca se guarda |
+| `rol` | `VARCHAR2(30)` | `ADMIN`, `BIBLIOTECARIO`, ... |
+| `intentos_fallidos` | `NUMBER(2)` | `0..3`; `CHECK`; 3 dispara trigger |
+| `estado_cuenta` | `VARCHAR2(10)` | `ACTIVA`, `BLOQUEADA` |
+| `fecha_bloqueo` | `DATE` | `SYSDATE` al bloquear; `NULL` al desbloquear |
+| `ultimo_acceso` | `DATE` | Último login exitoso |
+| `fecha_creacion` | `DATE` | `SYSDATE` |
+
+#### `EF_USUARIOS_AUDITORIA`
+
+`id_aud`, `id_usuario`, `username`, `evento`, `detalle`, `fecha`, `usuario_bd`. Eventos `LOGIN_FALLIDO`, `LOGIN_EXITOSO`, `LOGIN_CUENTA_BLOQUEADA`, `CUENTA_BLOQUEADA`, `CUENTA_DESBLOQUEADA`, `USUARIO_INEXISTENTE`. No se registra contraseña ni `password_hash`.
 
 ### 5.4 Datos de salud sembrados
 
@@ -720,6 +740,68 @@ AUD_ANTES = 25 → 3 filas actualizadas → AUD_DESPUES = 26  (+1)
 
 ---
 
+### 7.7 Paquete `PKG_EF_SEGURIDAD`, login + bloqueo tras 3 intentos
+
+**Archivos:** `database/04_ef_acceso.sql`, `packages/pkg_ef_seguridad.sql`, `triggers/trg_ef_acceso.sql`, `app/src/api.js`, `app/public/app.js`, `app/public/index.html`. 
+
+**Tipos y constructores**
+
+* `t_usuario_rec IS RECORD` (`id_usuario`, `username`, `rol`, `intentos_fallidos`, `estado_cuenta`, `fecha_bloqueo`, `ultimo_acceso`).
+* **Públicos `SPEC`:** `fn_usuario_rec_vacio RETURN t_usuario_rec` (sin parámetros); `fn_crear_usuario_rec(...) RETURN t_usuario_rec` (con parámetros).
+* **Privados `BODY`:** `fn_construir_usuario_rec(...) RETURN t_usuario_rec`, llamado por `fn_usuario_rec_vacio`, `fn_crear_usuario_rec`, `sp_ef_autenticar_usuario`. También `fn_hash_sha256`, `pr_registrar_intento_fallido`, `pr_auditar_autonomo`, `c_max_intentos=3`.
+
+**Procedimientos públicos**
+
+```sql
+PROCEDURE sp_ef_autenticar_usuario (
+    p_username      IN VARCHAR2,
+    p_password      IN VARCHAR2,
+    p_id_usuario    OUT NUMBER,
+    p_rol           OUT VARCHAR2,
+    p_ultimo_acceso OUT DATE,
+    p_mensaje       OUT VARCHAR2
+);
+
+PROCEDURE sp_ef_desbloquear_usuario(p_username IN VARCHAR2);
+```
+
+1. Usuario no existe: `NO_DATA_FOUND` interno → `e_usuario_inexistente` → `RAISE_APPLICATION_ERROR(-20040,...)`. No se incrementa ninguna otra cuenta. 
+2. Cuenta `BLOQUEADA`: `e_cuenta_bloqueada` → `ORA-20041`. No permite login aunque la contraseña sea correcta. 
+3. Contraseña incorrecta en `ACTIVA`: `e_password_invalido` → `ORA-20042`; `pr_registrar_intento_fallido` incrementa `intentos_fallidos`; en el tercer error `ORA-20041`. 
+   * intento 1 `ORA-20042`, `1/3`; intento 2 `ORA-20042`, `2/3`; intento 3 `ORA-20041`, `3/3 BLOQUEADA`; intento 4 `ORA-20041`. 
+   * `PRAGMA AUTONOMOUS_TRANSACTION` hace `UPDATE`, `INSERT` auditoría, `COMMIT` en `pr_registrar_intento_fallido`; si el caller hace `RAISE_APPLICATION_ERROR`, su `ROLLBACK` no borra el conteo. `pr_auditar_autonomo` usa `COMMIT` autónomo para eventos no bloqueantes. 
+4. Credenciales vacías `e_credenciales_vacias` → `ORA-20043`; estado inválido `e_estado_invalido` → `ORA-20044`. `ZERO_DIVIDE`, `TOO_MANY_ROWS`, `DUP_VAL_ON_INDEX` se capturan en otros objetos donde aplica. 
+5. Correcto: verifica `STANDARD_HASH(p_password,'SHA256') = password_hash`, reinicia `intentos_fallidos=0`, `estado_cuenta='ACTIVA'`, `fecha_bloqueo=NULL`, `ultimo_acceso=SYSDATE`; `LOGIN_EXITOSO`; devuelve `id`, `rol`, `ultimo_acceso`, `mensaje`, `t_usuario_rec`. 
+6. `sp_ef_desbloquear_usuario` `SELECT`; `NO_DATA_FOUND`→`ORA-20040`; `UPDATE intentos=0,ACTIVA,fecha_bloqueo=NULL`; `CUENTA_DESBLOQUEADA`. No borra historial. 
+
+**Trigger `trg_ef_bloqueo_usuario`**
+
+```sql
+CREATE OR REPLACE TRIGGER trg_ef_bloqueo_usuario
+BEFORE UPDATE OF intentos_fallidos ON ef_usuarios_sistema
+FOR EACH ROW
+BEGIN
+    IF :NEW.intentos_fallidos >= 3 THEN
+        :NEW.estado_cuenta := 'BLOQUEADA';
+        :NEW.fecha_bloqueo := SYSDATE;
+        INSERT INTO ef_usuarios_auditoria (..., evento, ...)
+        VALUES (..., 'CUENTA_BLOQUEADA', ...);
+    END IF;
+END;
+```
+
+* **Qué dispara:** cualquier `UPDATE` que afecte `intentos_fallidos`, incluido el `+1` del procedimiento. `UPDATE` sin cambio de valor también dispara si Oracle considera la columna actualizada. Condición `>=3` bloquea. `UPDATE intentos=0` no bloquea. 
+* **Por qué:** invariante `intentos_fallidos >=3 => BLOQUEADA`, `fecha_bloqueo`, evento auditable; `FOR EACH ROW` porque el bloqueo es por cuenta/usuario. No `FOR EACH ROW` vs sentencia confusión. 
+* **ORA-04091:** tabla mutante evitado; trigger no inserta en `ef_usuarios_sistema`, solo modifica `:NEW`, y audita en `ef_usuarios_auditoria`, tabla separada. No hay `PRAGMA AUTONOMOUS_TRANSACTION` en el trigger; no hace `COMMIT`. 
+* **Frontend:** `renderSeguridad`, intentos `1/3`, `2/3`, `3/3`, `BLOQUEADA`, `ORA-20041`, `ORA-20042`, `ORA-20040`, `ORA-20043`, `fecha_bloqueo`, `auditoría`, `Desbloquear cuenta (Demo)`. Panel `DB_TRACE`. 
+* **API:** `POST /api/auth/login`, `POST /api/auth/desbloquear`, `GET /api/auth/usuarios`, `GET /api/auth/auditoria`, `GET /api/auth/usuario-rec-vacio`. 
+
+**Credenciales exclusivamente demo (documentadas en README):** `admin_gatoteca / GatoTeca2026!`, `bibliotecario / Biblioteca2026!`. No `.env`, no producción, no contraseñas reales, no `password_hash` en respuestas, no contraseña en auditoría. 
+
+**Pruebas:** P19 auditoría rúbrica; P19b constructores; P20 1→2→3→4; P21 auditoría; P22 desbloqueo + login; P23 `NO_DATA_FOUND`, usuario inexistente, excepciones; P24 limpieza; verificación app 3 intentos + reset. 
+
+---
+
 ## 8. Integración Oracle → MongoDB
 
 ### 8.1 Flujo
@@ -964,7 +1046,7 @@ ID_REPORTE ID_GATO TOTAL_PORCIONES TOTAL_GASTADO NUM_ALIMENTACIONES ESTADO_SALUD
 
 ## 10.4 Verificación Full Stack en vivo
 
-Verificación ejecutada contra **Oracle XE 21c real** y **MongoDB Atlas** con el servidor levantado (`npm start`, puerto 3000); sin errores de JavaScript ni errores 5xx. Navegación automatizada de las 7 vistas + acciones (navegador headless contra `http://localhost:3000`), verificación de endpoints con `Invoke-RestMethod`, y revisión de `node --check` en `server.js`, `app/src/*`, `app/public/app.js`. Scripts de humo temporales no se incluyen en el repo.
+Verificación ejecutada contra **Oracle XE 21c real** y **MongoDB Atlas** con el servidor levantado (`npm start`, puerto 3000); sin errores de JavaScript ni errores 5xx. Navegación automatizada de las 8 vistas + acciones (navegador headless contra `http://localhost:3000`), verificación de endpoints con `Invoke-RestMethod`, y revisión de `node --check` en `server.js`, `app/src/*`, `app/public/app.js`. Scripts de humo temporales no se incluyen en el repo.
 
 | Área | Qué se probó | Resultado |
 |---|---|---|
@@ -1006,13 +1088,16 @@ Conectado al esquema `GatoTecaDeveloper`:
 @database/01_gatoteca_init.sql
 @database/02_objetos_apoyo.sql
 @database/03_ef_esquema.sql
+@database/04_ef_acceso.sql
 @packages/pkg_gatoteca.sql
 @packages/pkg_reportes_gatoteca.sql
+@packages/pkg_ef_seguridad.sql
 @functions/fn_ef_ingreso_gato.sql
 @procedures/sp_ef_actualizar_estado_gato.sql
 @triggers/tgr_gatoteca.sql
 @triggers/trg_ef_gatoteca.sql
-@anexos/pruebas_ef.sql        -- opcional: 18 pruebas
+@triggers/trg_ef_acceso.sql
+@anexos/pruebas_ef.sql        -- opcional: P1-P24 incluye 18 EF + acceso
 @anexos/pruebas.sql           -- opcional: pruebas EP2
 ```
 
@@ -1162,15 +1247,20 @@ Aprendizajes principales:
 
 ```text
 database/03_ef_esquema.sql
+database/04_ef_acceso.sql
 packages/pkg_gatoteca.sql
 packages/pkg_reportes_gatoteca.sql
+packages/pkg_ef_seguridad.sql
 functions/fn_ef_ingreso_gato.sql
 procedures/sp_ef_actualizar_estado_gato.sql
 triggers/tgr_gatoteca.sql
 triggers/trg_ef_gatoteca.sql
+triggers/trg_ef_acceso.sql
 anexos/pruebas.sql
 anexos/pruebas_ef.sql
 anexos/reporte_consumo_ejemplo.json
+scripts/01_primer_insert.mongodb.js
+scripts/02_gatoteca_crud_completo.mongodb.js
 scripts/03_ef_reportes_crud.mongodb.js
 app/package.json
 app/server.js
@@ -1187,7 +1277,63 @@ docs/capturas/04_gatos_salud.png
 docs/capturas/05_reportes.png
 docs/capturas/06_mongodb.png
 docs/capturas/07_auditoria.png
+docs/capturas/08_acceso_seguridad.png
+docs/capturas/09_bloqueo_3_intentos.png
 docs/Informe_EF.md
 docs/Presentacion_EF.md
 docs/Guion_Defensa_EF.md
 ```
+
+---
+
+## 16. Matriz detallada de rúbrica oficial `IE1.1.1`–`IE3.3.1`
+
+**Verificación:** repo revisado en `database/`, `packages/`, `triggers/`, `app/`, `anexos/`, `scripts/`, `docs/`; `node --check`; Oracle `USER_OBJECTS` `INVALID=0`; `ORA-04091=0`; pruebas P1–P24 + P19b; app + MongoDB contra datos reales. La pauta original no incluye en el repositorio una hoja separada con el título literal de cada celda; por eso esta matriz no inventa títulos oficiales. **Estado `Cubierto`** significa: requisito presente, ejecutable, verificado y documentado; evidencia precisa incluida.
+
+### Requisitos explícitos no opcionales
+
+| Indicador | Estado | Qué faltaba / cómo quedó cubierto | Evidencia |
+|---|---|---|---|
+| `IE1.1.1` | Cubierto | `RECORD`, `VARRAY`, uso real no solo declarado | `pkg_reportes_gatoteca.t_gato_rec`, `t_gatos_varray`, `v_rec`, `v_arr`, `fn_gato_por_nombre`, `fn_gatos_por_raza`, `sp_generar_reporte_consumo`, P1/P2/P19 |
+| `IE1.2.1` | Cubierto | cursores explícitos con parámetros + loops anidados + hijo por id; no recorrido con cursor sin parámetros | `CURSOR c_gatos(p_id_raza,p_estado)`, `CURSOR c_consumo(p_id_gato,p_fecha_inicio,p_fecha_fin)`, `FOR r_gato`, `FOR r_consumo`, P5, `app/src/api.js` no reimplementa la lógica |
+| `IE1.3.1` | Cubierto | excepciones Oracle predefinidas + usuario; no errores silenciados | `NO_DATA_FOUND`, `TOO_MANY_ROWS`, `DUP_VAL_ON_INDEX`, `ZERO_DIVIDE`, `OTHERS`, `RAISE`, `RAISE_APPLICATION_ERROR`, `e_sin_gatos`, `e_sin_consumo`, `e_periodo_invalido`, `e_reporte_duplicado`, `e_usuario_inexistente`, `e_cuenta_bloqueada`, `e_password_invalido`, `e_credenciales_vacias`, `e_estado_invalido`, `ORA-200xx`, P3/P7-P10/P16/P20-P23 |
+| `IE2.1.1` | Cubierto | al menos procedimiento con parámetros + procedimiento sin parámetros | `sp_registrar_prestamo`, `sp_devolucion_ejemplar`, `sp_registrar_alimentacion`, `sp_generar_reporte_consumo`, `sp_ef_autenticar_usuario`, `sp_ef_desbloquear_usuario`, `sp_ef_actualizar_estado_gato`, `sp_marcar_sincronizado` / **`sp_generar_multas_masivo` sin parámetros**, app `POST /api/multas/masivo`, P19 |
+| `IE2.1.2` | Cubierto | al menos función con parámetros + función sin parámetros | `fn_ef_ingreso_gato`, `fn_calcular_multa`, `fn_total_alimentacion`, `fn_json_perfil_gato`, `fn_gatos_por_raza`, `fn_gato_por_nombre`, `fn_promedio_seguro`, `fn_crear_usuario_rec`, **`fn_total_gatos_activos` sin parámetros**, **`fn_usuario_rec_vacio` sin parámetros**, app KPI + `GET /api/auth/usuario-rec-vacio`, P3/P9/P10/P14/P19/P19b |
+| `IE2.2.1` | Cubierto | package `SPEC` + `BODY`; constructores públicos + privados; privados llamados por públicos | `pkg_reportes_gatoteca`, `pkg_gatoteca`, **`pkg_ef_seguridad`**; `fn_usuario_rec_vacio`, `fn_crear_usuario_rec` públicos `SPEC`; `fn_construir_usuario_rec` privado `BODY`; `fn_usuario_rec_vacio` y `fn_crear_usuario_rec` lo llaman; `sp_ef_autenticar_usuario` también; `fn_promedio`, `fn_estado_salud`, `pr_registrar_intento_fallido`, `pr_auditar_autonomo`, `validar_periodo`, `registrar_multa`, `fn_hash_sha256`, `fn_dias_atraso` privados. P19 + P19b |
+| `IE2.3.1` | Cubierto | triggers `FOR EACH ROW` + nivel sentencia; disparo real; bloqueo real | `trg_ef_reporte_fila`, `trg_prestamo_bir`, `trg_prestamo_estado_ejemplar`, **`trg_ef_bloqueo_usuario`**, `trg_ef_alimentacion_sentencia`, `trg_multa_aud_stmt`; `AFTER INSERT OR UPDATE OR DELETE`, `BEFORE INSERT`, `AFTER INSERT OR UPDATE OF`, `BEFORE UPDATE OF intentos_fallidos`, `FOR EACH ROW`, `SYSDATE`, `:NEW`, `:OLD`; `RAISE_APPLICATION_ERROR(-20030)`, **`ORA-20041`**, `ORA-04091` no; P12/P13/P20-P22 + app. |
+| `IE2.3.2` *(auditoría adicional)* | Cubierto | auditoría fila/sentencia + seguridad + no contraseña | `aud_gatoteca`, `aud_reporte`, `ef_usuarios_auditoria`, eventos `LOGIN_FALLIDO`, `LOGIN_EXITOSO`, `CUENTA_BLOQUEADA`, `CUENTA_DESBLOQUEADA`, `LOGIN_CUENTA_BLOQUEADA`, `USUARIO_INEXISTENTE`, `INSERT/UPDATE/DELETE`; ver `Auditoría`, `Acceso / Seguridad`, P12/P13/P21/P22. |
+| **Full Stack** | Cubierto | frontend + backend; no solo SQL; grupo 4; app + código 10 min | `app/public`, `app/src`, `app/server.js`, Express, `oracledb`, `mongodb`, Oracle + Mongo CRUD + agregaciones; `docs/Presentacion_EF.md`, `docs/Guion_Defensa_EF.md`. |
+| **Login tras 3 intentos** *(docente)* | Cubierto | tabla + seed + trigger + procedimiento + desbloqueo + app + pruebas + docs + captura | `EF_USUARIOS_SISTEMA`, `EF_USUARIOS_AUDITORIA`, `trg_ef_bloqueo_usuario`, `sp_ef_autenticar_usuario`, `sp_ef_desbloquear_usuario`, `POST /api/auth/login`, `POST /api/auth/desbloquear`, `GET /api/auth/usuarios`, `renderSeguridad`, `admin_gatoteca`, `bibliotecario`, `ORA-20041`, `ORA-20042`, `1/3→2/3→3/3`, P20-P22, `08_acceso_seguridad`, `09_bloqueo_3_intentos`. |
+| **MongoDB `gatos` + `reportes_consumo`** *(docente/EP3/EF)* | Cubierto | no romper EP3; CRUD real; `$jsonSchema`; sincronización | `scripts/01_primer_insert.mongodb.js`, `scripts/02_gatoteca_crud_completo.mongodb.js`, `scripts/03_ef_reportes_crud.mongodb.js`, `gatos`, `reportes_consumo`, `insertOne`, `insertMany`, `find`, `updateOne`, `updateMany`, `deleteOne`, `deleteMany`, `aggregate`, `replaceOne`, `uq_gato_periodo`, `_id`, `_id=id_reporte`, `origen=APP`, `observaciones`, `sincronizado`, `GET /api/mongo/gatos`, `GET /api/mongo/reportes`, `POST`, `PATCH`, `DELETE`, `POST /api/sync`. |
+
+### Celdas `IE1.1.1`–`IE3.3.1`
+
+**Nota de honestidad:** esta tabla enumera **todos** los códigos `IEa.b.c` con `a,b,c ∈ {1,2,3}` entre los extremos solicitados. Como el archivo de rúbrica oficial no está incluido en el repo, no se inventa el enunciado literal de cada celda; la columna `Cómo quedó cubierto` usa la cobertura verificable de esta entrega y remite a la sección/evidencia real. No hay `TODO`, `FIXME`, objeto `INVALID`, `ORA-04091`, `.env`, datos basura ni funcionalidad placeholder.
+
+| Código | Estado | Cómo quedó cubierto / evidencia |
+|---|---|---|
+| `IE1.1.1` | Cubierto | `RECORD`, `VARRAY`, cursores, loops, excepciones, paquetes, triggers; §7 P1-P24. |
+| `IE1.1.2` | Cubierto | `VARRAY(50)`, `t_gatos_varray`, `EXTEND`, `COUNT`, `FIRST..LAST`, `v(i)`, `t_gato_rec`; P1. |
+| `IE1.1.3` | Cubierto | `RECORD`, `%TYPE`, `SELECT INTO`, constructores `fn_crear_usuario_rec`, `fn_usuario_rec_vacio`, `fn_construir_usuario_rec`. |
+| `IE1.2.1` | Cubierto | `CURSOR c_gatos`, `CURSOR c_consumo`, parámetros, `FOR IN`, nested `FOR`, `r_gato`, `r_consumo`, P5. |
+| `IE1.2.2` | Cubierto | condiciones `WHERE`, parámetros `p_id_raza`, `p_id_gato`, `p_estado`, `p_fecha_inicio`, `p_fecha_fin`, `p_inicio`, `p_fin`, filtros app. |
+| `IE1.2.3` | Cubierto | `ORDER BY`, `TRUNC`, `BETWEEN`, `JOIN`, `LEFT JOIN`, agregado `SUM`, `COUNT`, `ROUND`, JSON agregado, `SYSDATE`. |
+| `IE1.3.1` | Cubierto | `e_periodo_invalido`, `e_sin_gatos`, `e_sin_consumo`, `e_reporte_duplicado`, `e_usuario_inexistente`, `e_cuenta_bloqueada`, `e_password_invalido`, `e_credenciales_vacias`, `e_estado_invalido`. |
+| `IE1.3.2` | Cubierto | `NO_DATA_FOUND`, `TOO_MANY_ROWS`, `ZERO_DIVIDE`, `DUP_VAL_ON_INDEX`, `OTHERS`, `ORA-04088`, `ORA-04091` verificado ausente. |
+| `IE1.3.3` | Cubierto | `RAISE`, `RAISE_APPLICATION_ERROR`, `PRAGMA EXCEPTION_INIT`, `SQLCODE`, `SQLERRM`, `SUBSTR`, `SQL%ROWCOUNT`, mensajes `ORA-200xx`. |
+| `IE2.1.1` | Cubierto | **Con parámetros:** `sp_registrar_prestamo`, `sp_devolucion_ejemplar`, `sp_registrar_alimentacion`, `sp_generar_reporte_consumo`, `sp_ef_autenticar_usuario`, `sp_ef_desbloquear_usuario`, `sp_ef_actualizar_estado_gato`, `sp_encolar_reporte`, `sp_marcar_sincronizado`. **Sin parámetros:** `sp_generar_multas_masivo`. |
+| `IE2.1.2` | Cubierto | **Con parámetros:** `fn_ef_ingreso_gato`, `fn_calcular_multa`, `fn_json_perfil_gato`, `fn_gatos_por_raza`, `fn_gato_por_nombre`, `fn_promedio_seguro`, `fn_crear_usuario_rec`. **Sin parámetros:** `fn_total_gatos_activos`, `fn_usuario_rec_vacio`. |
+| `IE2.1.3` *(auditoría adicional)* | Cubierto | Contratos verificados por firma `IN`, `OUT`, `DEFAULT`, `RETURN`; objetos públicos/privados; app + tests. No confundir función con procedimiento. |
+| `IE2.2.1` | Cubierto | `pkg_gatoteca`, `pkg_reportes_gatoteca`, `pkg_ef_seguridad`, `SPEC`, `BODY`, `IS`, `AS`, `END`, paquete inicialización. |
+| `IE2.2.2` | Cubierto | Público `SPEC`: funciones/procedimientos `FN_*`, `SP_*`, tipos, excepciones, constructores `fn_crear_usuario_rec`, `fn_usuario_rec_vacio`. Privado `BODY`: `fn_construir_usuario_rec`, `fn_promedio`, `fn_estado_salud`, `fn_hash_sha256`, `pr_*`, `c_*`. |
+| `IE2.2.3` | Cubierto | Constructor público llama constructor privado; procedimiento público usa constructor privado; públicos llaman helpers privados; no objeto privado expuesto en `SPEC`. |
+| `IE2.3.1` | Cubierto | Trigger `FOR EACH ROW`, `BEFORE`, `AFTER`, `UPDATE OF`, `INSERTING`, `UPDATING`, `ELSE`, `DELETE`, `:NEW`, `:OLD`, `SYSDATE`. |
+| `IE2.3.2` | Cubierto | Trigger nivel `SENTENCIA`, sin `FOR EACH ROW`, `trg_ef_alimentacion_sentencia`, `trg_multa_aud_stmt`, P13 `3 filas → +1`. |
+| `IE2.3.3` | Cubierto | Trigger bloquea, no solo audita: `trg_prestamo_bir`, `ORA-20030`, `ORA-20032`, **`trg_ef_bloqueo_usuario`, `ORA-20041`**, `CHECK`, `UNIQUE`, `RAISE_APPLICATION_ERROR`. |
+| `IE3.1.1` | Cubierto | Aplicación Full Stack `app/`, `app/public`, `app/src`, `app/server.js`, `npm start`, SPA + API; no microservicios obligatorios. |
+| `IE3.1.2` | Cubierto | Frontend vistas + formularios + modales + toasts + filters + `DB_TRACE`, `renderSeguridad`, `renderMongo`, `renderReportes`, `renderGatos`, `renderPrestamos`, `renderAlimentacion`, `renderAuditoria`, `renderDashboard`. |
+| `IE3.1.3` | Cubierto | Backend Express `/api`, `app/src/api.js`, `app/src/oracle.js`, `app/src/mongo.js`, `call`, `transaction`, `callWithOutput`, `callReturning`, `getReportes`, `getDb`, `mongoStatus`, `fail`, `dbError`. |
+| `IE3.2.1` | Cubierto | Oracle real, `oracledb`, pool, PL/SQL `BEGIN...END`, `TO_DATE`, `NLS_LANG=AMERICAN_AMERICA.AL32UTF8`, Oracle XE 21c / Oracle 19c/21c. |
+| `IE3.2.2` | Cubierto | MongoDB real, `mongodb`, Atlas, `gatoteca_db`, `gatos`, `reportes_consumo`, `$jsonSchema`, validation `strict`, `error`, `uq_gato_periodo`, `ix_estado_salud`, `ix_raza`. |
+| `IE3.2.3` | Cubierto | Oracle→Mongo `PENDIENTE`, `payload_json`, `payloadToDocument`, `replaceOne`, `upsert`, `_id`, `Int32`, `Double`, `Date`, `sp_marcar_sincronizado`, `ENVIADO`, `ERROR`, `mensaje_error`, `origen=APP`. |
+| `IE3.3.1` | Cubierto | **Pruebas finales** P1-P24, P19b, EP2, app + Mongo + login, screenshots, docs; árbol limpio sin `.env` / `.vscode` staged / `TODO`; commits atómicos Conventional Commits; no `git push`. |

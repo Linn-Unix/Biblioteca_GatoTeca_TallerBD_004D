@@ -46,7 +46,7 @@ $env:NLS_LANG='AMERICAN_AMERICA.AL32UTF8'
 | App | `app/package.json` | `npm start`, Express, `oracledb`, `mongodb`, `dotenv`. |
 | Server | `app/server.js` | Express `/api`, `app/public`, SPA fallback, JSON, error handler, puerto 3000, `mongoStatus`. |
 | Frontend | `app/public/index.html` | Sidebar `GatoTeca`, nav `data-view`; `#view`; `#modal-root`; `#toast-root`. |
-| Frontend | `app/public/app.js` | Router `showView`, `api()`, `openModal`, `toast`, renderers de 7 vistas, eventos `data-action`, `data-form`. |
+| Frontend | `app/public/app.js` | Router `showView`, `api()`, `openModal`, `toast`, renderers de 8 vistas, eventos `data-action`, `data-form`. |
 | Frontend | `app/public/styles.css` | Diseño, responsive, `stat`, `card`, `table`, `badge`, `modal`. |
 | Backend | `app/src/oracle.js` | Pool `oracledb` thin; `all`, `one`, `transaction`, `call`, `callReturning`, `callWithOutput`, `dbError`, `NLS` no; `ORACLE_*`. |
 | Backend | `app/src/mongo.js` | `MongoClient`; `MONGODB_URI`; db `gatoteca_db`; `$jsonSchema` `reporteSchema`; `uq_gato_periodo`; `ix_estado_salud`; `ix_raza`; `mongoStatus`. |
@@ -70,7 +70,7 @@ $env:NLS_LANG='AMERICAN_AMERICA.AL32UTF8'
 
 **Nomenclatura:** **[APP]** = mostrar/usar pantalla; **[CÓDIGO]** = abrir archivo y señalar línea/objeto; **[DB]** = evidencia Oracle/Mongo (opcional si sobra tiempo); **[DIJO]** = qué responder.
 
-### Bloque A — Apertura + arquitectura Full Stack (0:00–1:15)
+### Bloque A — Apertura + arquitectura Full Stack (0:00–1:00)
 
 **[APP 0:00–0:30]** Abrir *Tablero* `GatoTeca · Sistema de gestión`.
 
@@ -78,7 +78,7 @@ $env:NLS_LANG='AMERICAN_AMERICA.AL32UTF8'
 
 Mostrar: 12 `Gatos activos`, *Préstamos activos*, *Multas pendientes*, `fn_ef_ingreso_gato`, *Reportes*, `sincronizacion_nosql`, `documentosMongo`, indicadores *Oracle XE* / *MongoDB Atlas*, *Auditoría*.
 
-**[CÓDIGO 0:30–1:15]** `app/server.js`, `app/src/api.js`, `app/public/app.js`, `app/src/oracle.js`, `app/src/mongo.js`, `app/package.json`.
+**[CÓDIGO 0:30–1:00]** `app/server.js`, `app/src/api.js`, `app/public/app.js`, `app/src/oracle.js`, `app/src/mongo.js`, `app/package.json`.
 
 ```text
 app/public  → fetch('/api/...') → app/src/api.js → pkg_gatoteca / pkg_reportes_gatoteca
@@ -89,10 +89,27 @@ app/public  → fetch('/api/...') → app/src/api.js → pkg_gatoteca / pkg_repo
 **[DIJO]**
 - **a. Portada/identificación; b. problema:** consumo + salud por gato; operación bibliotecaria + café de gatos; Oracle transaccional + MongoDB documental.
 - **c. Objetivos:** reporte de consumo y salud por gato; periodo; porciones; gasto; promedio; estado `SANO/EN_TRATAMIENTO/CRONICO/SIN_DATOS`; sync `reportes_consumo`; Full Stack; reutilizar EP2/EP3.
-- **d. Alcance:** incluido app + scripts + triggers + tests; excluido Change Streams, auth, migración histórica, producción. **Monolito, no microservicios.**
+- **d. Alcance:** incluido app + scripts + triggers + tests + login Oracle/bloqueo; excluido Change Streams, autenticación/web de producción, migración histórica, despliegue. **Monolito, no microservicios.**
 - **Arquitectura:** `spa → express → PL/SQL/Mongo`. **Modelo relacional:** `GATO`, `RAZA`, `ALIMENTACION`, `ALIMENTO`, `PRESTAMO`, `EJEMPLAR`, `MULTA`, `SALUD_GATO`, `PATOLOGIA_GATO`, `REPORTE_GATO`, `SINCRONIZACION_NOSQL`, `AUD_REPORTE`, `AUD_GATOTECA`; **NoSQL:** `gatos`, `reportes_consumo`.
 
-### Bloque B — VARRAY + RECORD + cursores + loops + excepciones (1:15–2:45)
+### Bloque B — **Login + trigger `trg_ef_bloqueo_usuario` + seguridad** (1:00–2:00)
+
+**[APP 1:00–1:30]** Abrir **Acceso / Seguridad** en `http://localhost:3000`. Elegir `admin_gatoteca`. Con clave incorrecta `clave-mala`, enviar 1 → `ORA-20042`, `1/3`, `ACTIVA`; 2 → `ORA-20042`, `2/3`; 3 → `ORA-20041`, `3/3`, `BLOQUEADA`, `fecha_bloqueo`. Un intento 4 → `ORA-20041`, no incrementa. Mostrar tabla `intentos_fallidos`, `estado_cuenta`, `fecha_bloqueo`, `ultimo_acceso`; eventos `LOGIN_FALLIDO`, `CUENTA_BLOQUEADA`, `LOGIN_CUENTA_BLOQUEADA`, `LOGIN_EXITOSO`. **No mostrar contraseña ni `password_hash`.**
+
+**[CÓDIGO 1:30–2:00]** 
+- `database/04_ef_acceso.sql`: `EF_USUARIOS_SISTEMA`, `EF_USUARIOS_AUDITORIA`, `seq_ef_usuarios`, SHA-256 `password_hash`, `intentos_fallidos DEFAULT 0`, `estado_cuenta ACTIVA/BLOQUEADA`, `fecha_bloqueo`, `ultimo_acceso`, `rol`, `username UNIQUE`, seeds. 
+- `packages/pkg_ef_seguridad.sql`: `sp_ef_autenticar_usuario`, `sp_ef_desbloquear_usuario`, `e_usuario_inexistente`, `e_cuenta_bloqueada`, `e_password_invalido`, `e_credenciales_vacias`, `e_estado_invalido`, `fn_hash_sha256`, `pr_registrar_intento_fallido` **`PRAGMA AUTONOMOUS_TRANSACTION`**, `pr_auditar_autonomo`; errores `ORA-20040`, `ORA-20041`, `ORA-20042`, `ORA-20043`, `ORA-20044`. 
+- `triggers/trg_ef_acceso.sql`: `BEFORE UPDATE OF intentos_fallidos ON ef_usuarios_sistema FOR EACH ROW`; `IF :NEW.intentos_fallidos >= 3`, `:NEW.estado_cuenta := 'BLOQUEADA'`, `:NEW.fecha_bloqueo := SYSDATE`, `INSERT` auditoría `CUENTA_BLOQUEADA`. **Sin `PRAGMA AUTONOMOUS_TRANSACTION` en el trigger** porque audita otra tabla; **sin `ORA-04091`.**
+- `app/src/api.js`: `POST /api/auth/login`, `POST /api/auth/desbloquear`, `GET /api/auth/usuarios`, `GET /api/auth/auditoria`, `GET /api/auth/usuario-rec-vacio`; `oracledb.BIND_OUT`; `loginFail` devuelve `oraCode`, `message`, `intentos`, `estado`, `objetos_disparados`, sin contraseña. 
+- `app/public/app.js` `renderSeguridad`, form `seguridad-login`, `data-action="desbloquear-usuario"`.
+
+**[APP/CÓDIGO]** Presionar **Desbloquear cuenta (Demo)** / `POST /api/auth/desbloquear {username}` → `sp_ef_desbloquear_usuario` reinicia `intentos_fallidos=0`, `estado_cuenta='ACTIVA'`, `fecha_bloqueo=NULL`, evento `CUENTA_DESBLOQUEADA`. Luego login con `admin_gatoteca / GatoTeca2026!` o `bibliotecario / Biblioteca2026!`; contraseña incorrecta nunca se registra.
+
+**Por qué:** seguridad no puede vivir solo en frontend; trigger protege el invariante en la base; autonomous transaction persiste intentos aunque `RAISE_APPLICATION_ERROR` revierta la transacción externa; auditoría separada; usuario inexistente `NO_DATA_FOUND` interno → `ORA-20040`; `RAISE_APPLICATION_ERROR`, `RAISE`, `EXCEPTION`, `PRAGMA`, `SYSDATE`, `COMMIT`, `ROLLBACK`, `UPPER`, `TRIM`. No impide navegar otras vistas.
+
+---
+
+### Bloque C — VARRAY + RECORD + cursores + loops + excepciones (2:00–3:00)
 
 **[APP 1:15–1:35]** *Gatos y salud* → raza **Mestizo** → *Ejecutar VARRAY*. Mostrar tabla id/nombre/raza/sexo/llegada/estado + `total=9`. *Buscar gato* `Nana`; error `NombreInexistente`. **[CÓDIGO 1:35–2:00]** `app/public/app.js renderVarrayResult`, form `data-form="varray"`, `GET /gatos/varray/:raza`, `GET /gatos/buscar/:nombre`; `app/src/api.js`; `packages/pkg_reportes_gatoteca.sql`.
 
@@ -129,7 +146,7 @@ FUNCTION fn_promedio_seguro(p_total, p_cantidad) RETURN NUMBER;  -- ZERO_DIVIDE
 - **Gato sin salud:** sin `SALUD_GATO` → `SIN_DATOS`; con `SALUD_GATO` sin patologías → `SANO`; patología `CRONICA` → `CRONICO`; patología `ACTIVA` → `EN_TRATAMIENTO` (`CRONICO` tiene prioridad); patología inactiva sin otra activa → `SANO`.
 - **Estado de salud:** por prioridad `CRONICO > EN_TRATAMIENTO > SANO`, con `SIN_DATOS` si no hay registro de salud; no se inventa diagnóstico.
 
-### Bloque C — Paquete + funciones + procedimientos + triggers (2:45–4:45)
+### Bloque D — Paquete + funciones + procedimientos + triggers (3:00–5:00)
 
 **[APP + CÓDIGO]** Alternar con cada acción.
 
@@ -156,7 +173,7 @@ FUNCTION fn_promedio_seguro(p_total, p_cantidad) RETURN NUMBER;  -- ZERO_DIVIDE
 - `trg_multa_aud_stmt` `AFTER INSERT OR UPDATE OR DELETE ON multa`; `aud_gatoteca(tabla='MULTA',operacion)`. **Por qué:** sentencia, no por fila; pago multa `UPDATE` auditado; no confundir con trigger EF.
 - `aud_gatoteca`, `aud_reporte`. **Paquete `PKG_GATOTECA` + `PKG_REPORTES_GATOTECA`; especificación pública + cuerpo.** **[CÓDIGO]** abrir `PACKAGE ... AS`, `PACKAGE BODY`, `PRAGMA`, `RAISE_APPLICATION_ERROR`, `SQLERRM`, `DBMS_OUTPUT`, `JSON_OBJECT`, `JSON_ARRAYAGG`, `JSON_QUERY`.
 
-### Bloque D — Oracle→MongoDB + Mongo CRUD + agregaciones (4:45–7:45)
+### Bloque E — Oracle→MongoDB + Mongo CRUD + agregaciones (5:00–8:00)
 
 **[APP + CÓDIGO]** *Reportes* generar con encolar → *MongoDB* sincronizar. **[CÓDIGO]** `app/src/api.js`, `app/src/mongo.js`, `scripts/03_ef_reportes_crud.mongodb.js`, `anexos/reporte_consumo_ejemplo.json`.
 
@@ -212,7 +229,7 @@ createIndex({gato.raza:1},{name:'ix_raza'})
 
 **Otra colección `gatos` (EP3)** — no se confundir con `reportes_consumo`. `gatos` tiene ficha del gato validada; **no se sincroniza borrando/reescribiendo**; `reportes_consumo` embebe snapshot `gato` en el reporte. La app no borra `gatos`. **Otra `aud_gatoteca`/`aud_reporte`** son Oracle. **NoSQL `reportes_consumo`, no `reportes`**.
 
-### Bloque E — Pruebas + cierre (7:45–9:30)
+### Bloque F — Pruebas + cierre (8:00–9:30)
 
 **[APP + CÓDIGO + DB]**
 
@@ -244,7 +261,7 @@ Si sobra tiempo, mostrar uno: `GET /api/reportes/1/payload`, `GET /api/gatos/1/p
 
 ### App / arquitectura
 
-1. **¿Dónde está el frontend?** `app/public/index.html`, `app/public/app.js`, `app/public/styles.css`; vanilla JS; SPA; `fetch('/api')`; modales/toasts; 7 vistas; no framework. **¿Qué vista muestra qué?** ver mapa Bloque A.
+1. **¿Dónde está el frontend?** `app/public/index.html`, `app/public/app.js`, `app/public/styles.css`; vanilla JS; SPA; `fetch('/api')`; modales/toasts; **8 vistas** incluida **Acceso / Seguridad**; no framework. **¿Qué vista muestra qué?** ver mapa Bloque A + `DB_TRACE`.
 2. **¿Dónde está el backend?** `app/server.js`, `app/src/api.js`, `app/src/oracle.js`, `app/src/mongo.js`. Express `/api`. **¿Monolito o microservicios?** Monolito. **¿Qué tecnologías?** Node + Express + `oracledb` + `mongodb`; Oracle + MongoDB. **¿Build?** no; `npm install`, `npm start`. **¿Puerto?** 3000. **¿Cómo se conecta Oracle?** pool `oracledb`, `ORACLE_*`, thin. **¿Mongo?** `MONGODB_URI`, `MONGODB_DB`, `gatoteca_db`, `reportes_consumo`, `gatos`. **¿Qué endpoints?** lista §11.3 Informe.
 3. **¿Qué es `call`, `callReturning`, `callWithOutput`, `transaction`?** `call` PL/SQL con commit; `callReturning` `CURRVAL` en misma sesión; `callWithOutput` lee `DBMS_OUTPUT` (VARRAY); `transaction` rollback. **¿Cómo se capturan errores ORA?** `fail`, `dbError`, `err.errorNum`, `ORA-200xx`, toast; no se muestra `SQLERRM` sensible.
 4. **¿Qué protege `validation`, `safe`, `esc`, `money`, `num`, `badge`, `soloFecha`, `fechaHora`, `emptyRow`, `openModal`, `navigate`?** (responder si preguntan detalle de código del frontend). HTML escaping, formatos, navegación, modales.
@@ -305,7 +322,7 @@ Si sobra tiempo, mostrar uno: `GET /api/reportes/1/payload`, `GET /api/gatos/1/p
 4. **¿`_id` vs `id_reporte`?** `_id` Mongo = `id_reporte` Oracle `Int32`; no usar ObjectId; app `_id` máx+1 para manual; `origen=APP`. 
 5. **¿`insertOne` vs `replaceOne`?** sync `replaceOne` + `upsert`, no `insertOne`, evita `11000` y recalcular; no duplicar. Requisito "CRUD real" no exige usar `insertOne` en sync. Create app `insertOne`. 
 6. **¿Por qué `Int32`,`Double`,`Date`, `Decimal128`, `Long`, `ObjectId`, `Binary`, `Timestamp`, `Regex`, `Code`, `MinKey`, `MaxKey`, `UUID`, `BSON`?** app usa `Int32`,`Double`,`Date`; validator `int`,`number`,`date`,`string`,`bool`,`array`,`object`,`enum`. 
-7. **¿Qué agregación está verificada?** ver Bloque D. **¿`$elemMatch` verificado?** script P; ejemplo `detalle_alimentaciones` `alimento="Royal Canin"` + `cantidad` `$gte`; app no expone filtro `$elemMatch`, pero `GET /mongo` + script sí. **¿`$or`, `$and`, `$nor`, `$not`, `$in`, `$nin`, `$exists`, `$type`, `$size`, `$all`, `$elemMatch`, `$slice`, `$`, `$positional`, `$set`, `$unset`, `$inc`, `$mul`, `$rename`, `$min`, `$max`, `$currentDate`, `$push`, `$pop`, `$pull`, `$addToSet`, `$sort`, `$each`, `$position`, `$bit`, `$fields`, `$projection`, `$stage`, `$match`, `$group`, `$project`, `$sort`, `$limit`, `$skip`, `$unwind`, `$lookup`, `$graphLookup`, `$facet`, `$bucket`, `$sample`, `$count`, `$sum`, `$avg`, `$min`, `$max`, `$first`, `$last`, `$push`, `$addToSet`, `$stdDev`, `$cond`, `$ifNull`, `$switch`, `$let`, `$map`, `$filter`, `$reduce`, `$mergeObjects`, `$replaceRoot`, `$unionWith`, `$out`, `$merge`, `$changeStream`?** No inventar: responder solo los verificados; `$lookup` no se usa porque el documento embebe `gato`. 
+7. **¿Qué agregación está verificada?** ver Bloque E. **¿`$elemMatch` verificado?** script P; ejemplo `detalle_alimentaciones` `alimento="Royal Canin"` + `cantidad` `$gte`; app no expone filtro `$elemMatch`, pero `GET /mongo` + script sí. **¿`$or`, `$and`, `$nor`, `$not`, `$in`, `$nin`, `$exists`, `$type`, `$size`, `$all`, `$elemMatch`, `$slice`, `$`, `$positional`, `$set`, `$unset`, `$inc`, `$mul`, `$rename`, `$min`, `$max`, `$currentDate`, `$push`, `$pop`, `$pull`, `$addToSet`, `$sort`, `$each`, `$position`, `$bit`, `$fields`, `$projection`, `$stage`, `$match`, `$group`, `$project`, `$sort`, `$limit`, `$skip`, `$unwind`, `$lookup`, `$graphLookup`, `$facet`, `$bucket`, `$sample`, `$count`, `$sum`, `$avg`, `$min`, `$max`, `$first`, `$last`, `$push`, `$addToSet`, `$stdDev`, `$cond`, `$ifNull`, `$switch`, `$let`, `$map`, `$filter`, `$reduce`, `$mergeObjects`, `$replaceRoot`, `$unionWith`, `$out`, `$merge`, `$changeStream`?** No inventar: responder solo los verificados; `$lookup` no se usa porque el documento embebe `gato`. 
 8. **¿Qué es `validationLevel: strict`, `validationAction: error`, `bypassDocumentValidation`?** strict valida todos; error rechaza; no bypass. 
 9. **¿Qué es `readConcern`, `writeConcern`, `journal`, `replicaSet`, `sharding`, `transactions`, `session`, `retryWrites`, `tls`, `srv`, `Atlas`, `mongod`, `mongos`, `mongosh`, `compass`, `VS Code Playground`?** MongoDB Atlas `mongodb+srv`, `MONGODB_URI`, cluster; no mostrar password. App usa driver; no `mongosh` instalado; Playground opcional. 
 10. **¿Cómo no leak secrets?** `.env` no commit; `.env.example`; screenshots no conexión; logs no `MONGODB_URI`; error messages sanitizados; prints sin contraseña. 
@@ -317,7 +334,7 @@ Cada integrante debe poder responder, sin apuntar al compañero:
 - Requisitos Full Stack + MongoDB CRUD + objetos visibles + defensa individual + 10 min + grupo 4 + rúbrica **a** portada, **b** problema, **c** objetivos, **d** alcance/arquitectura, **e** modelo relacional, **f** modelo documental, **g** tipos, **h** cursores, **i** excepciones, **j** standalone, **k** paquete, **l** triggers, **m** integración, **n** CRUD, **o** pruebas, **p** conclusiones; presentación **a–h**; informe **a–p**. 
 - Cómo reinstalar (`NLS_LANG`, orden SQL, `.env`, `npm`, `npm start`); cómo depurar `GET /api/health`, `GET /api/bootstrap`, `dbError`, `mongoStatus`, logs `gatoteca_server.log`, `node --check`, `USER_ERRORS`, `USER_TAB_COLUMNS`, `USER_OBJECTS`, `V$SESSION`, `DBMS_OUTPUT`, `aud_*`. 
 - Estado actual DB (12 `ACTIVO`, 12 reportes `_id`1–12, cola `ENVIADO`, periodo `2026-11-11..2026-12-11`, valores `Nana 4/4900/3/SANO`, `Ñaña`, `Mestizo→9`, `SIN_DATOS`, `CRONICO`, `EN_TRATAMIENTO`, `total_porciones`, `total_gastado`, `num_alimentaciones`, `promedio`, `detalle`, `generado_en`, `sincronizado`, `origen`). 
-- Qué no se hizo y por qué: no Change Streams; no auth; no producción; no histórico; no microservicios; no reescribir `pkg_gatoteca.fn_total_gatos_activos`; no tocar `main`; `.vscode` no commit. 
+- Qué no se hizo y por qué: no Change Streams; no autenticación/web de producción; no despliegue; no histórico; no microservicios; no reescribir `pkg_gatoteca.fn_total_gatos_activos`; no tocar `main`; `.vscode` no commit. *Sí se hizo login Oracle + trigger `trg_ef_bloqueo_usuario` + desbloqueo + auditoría + demo app + pruebas + capturas.*
 
 ---
 
@@ -338,10 +355,10 @@ Cada integrante debe poder responder, sin apuntar al compañero:
 
 ## 5. Checklist previo a la defensa (por integrante)
 
-**Técnico** `npm start`; `.env`; Oracle objetos `VALID`; NLS; Mongo `MONGODB_URI`; screenshots; periodo; gato; ejemplar disponible; ejemplar prestado para bloqueo; alimento; socio; empleado; estado restaurado `ACTIVO`; no hay datos temporales `#100`, `observaciones`, `origen=APP` no deseados; no hay `PENDIENTE` inesperado; `git diff` revisado; `.vscode` no tocar. 
+**Técnico** `npm start`; `.env`; Oracle objetos `VALID`; `USER_ERRORS` proyecto limpio; `ORA-04091` no; NLS; Mongo `MONGODB_URI`; screenshots; periodo; gato; ejemplar disponible; ejemplar prestado para bloqueo; alimento; socio; empleado; estado restaurado `ACTIVO`; **`admin_gatoteca` + `bibliotecario` `ACTIVA`, `intentos=0`, `fecha_bloqueo=NULL`, clave `clave-mala` fallida + clave correcta lista; 1/3 2/3 3/3 capturas.** No hay datos temporales `#100`, `observaciones`, `origen=APP`, `usuario_prueba_ef`; no hay `PENDIENTE` inesperado; `git diff` revisado; `.vscode` no tocar; `.env` no commit. 
 
-**Contenido** app + código alternado; saber `app/public`, `app/src`, `packages`, `database`, `triggers`, `scripts`, `anexos`, `docs`; qué dispara cada objeto; por qué; resultado; nombres exactos; errores `ORA-*`; validación Mongo; agregaciones; triggers bloquean; `SIN_DATOS`; `Ñaña`; `Mestizo`; `Nana`. 
+**Contenido** app + código alternado; saber `app/public`, `app/src`, `packages`, `database`, `triggers`, `scripts`, `anexos`, `docs`; qué dispara cada objeto; por qué; resultado; nombres exactos; errores `ORA-*`; validación Mongo; agregaciones; triggers bloquean; `SIN_DATOS`; `Ñaña`; `Mestizo`; `Nana`. **Seguridad:** `trg_ef_bloqueo_usuario`, `sp_ef_autenticar_usuario`, `sp_ef_desbloquear_usuario`, `PRAGMA AUTONOMOUS_TRANSACTION`, `RAISE_APPLICATION_ERROR`, `NO_DATA_FOUND`, `ORA-20040/41/42/43`, `CUENTA_BLOQUEADA`, `LOGIN_*`, `3/3`, demo creds. 
 
-**Tiempo** 10:00 máximo; 0:00–1:15; 1:15–2:45; 2:45–4:45; 4:45–7:45; 7:45–9:30; 9:30–10:00; cortar pasos opcionales. 
+**Tiempo** 10:00 máximo; 0:00–1:00; 1:00–2:00 login + trigger; 2:00–3:00 VARRAY/RECORD/cursores/excepciones; 3:00–5:00 PL/SQL + triggers; 5:00–8:00 Mongo + sync + CRUD + agregaciones; 8:00–9:30 pruebas + conclusiones; 9:30–10:00 reserva; cortar pasos opcionales. 
 
 **Errores a evitar** inventar `sp_pagar_multa`, `trg_multa_devolucion`, `trg_estado_ejemplar`, `trg_audita_*`, `CREATE`, `INSERT` en lugar de `replaceOne`, `insertOne` en lugar de CRUD completo; confundir `gatos` con `reportes_consumo`, `aud_gatoteca` con `aud_reporte`, `fn_total_alimentacion` con `fn_ef_ingreso_gato`, `fn_total_gatos_activos` con `gatos_activos`, `ORA-20030` con `ORA-20013`; mostrar `.env`, claves, `MONGODB_URI`, `GatoTeca2026`, conexión Atlas; leer código sin explicar; pasar de 10 minutos.

@@ -68,17 +68,20 @@ GatoTeca es un establecimiento que combina el préstamo de libros con un espacio
 │   ├── 01_gatoteca_init.sql
 │   ├── 02_objetos_apoyo.sql
 │   ├── 03_ef_esquema.sql
+│   ├── 04_ef_acceso.sql
 │   └── creacion_usuarios.sql
 ├── packages/
 │   ├── pkg_gatoteca.sql
-│   └── pkg_reportes_gatoteca.sql
+│   ├── pkg_reportes_gatoteca.sql
+│   └── pkg_ef_seguridad.sql
 ├── functions/
 │   └── fn_ef_ingreso_gato.sql
 ├── procedures/
 │   └── sp_ef_actualizar_estado_gato.sql
 ├── triggers/
 │   ├── tgr_gatoteca.sql
-│   └── trg_ef_gatoteca.sql
+│   ├── trg_ef_gatoteca.sql
+│   └── trg_ef_acceso.sql
 ├── .env.example
 ├── .gitignore
 └── README.md
@@ -342,13 +345,15 @@ La EF integra los dos modelos de las evaluaciones anteriores en un flujo único:
 
 ### Aplicación Full Stack (`app/`)
 
-Monolito **Node.js + Express 5 + SPA vanilla JS** (sin build step); **Oracle 19c/21c** vía `oracledb` (thin); **MongoDB** vía `mongodb`. Un comando levanta backend + frontend en `http://localhost:3000`. Aplicación `GatoTeca · Sistema de gestión`; vistas **Tablero · Préstamos · Alimentación · Gatos y salud · Reportes · MongoDB · Auditoría**; API `/api`; todos los objetos tienen propósito visible; CRUD real en `reportes_consumo`; sincronización Oracle→Mongo `PENDIENTE`→`replaceOne` upsert→`ENVIADO`. Reutiliza `pkg_gatoteca`, `pkg_reportes_gatoteca`, triggers, `gatos` + `reportes_consumo`. Detalle y verificación en `docs/Informe_EF.md` §1.1, §8–§10; defensa `docs/Guion_Defensa_EF.md` (10 min, app ↔ código, individual).
+Monolito **Node.js + Express 5 + SPA vanilla JS** (sin build step); **Oracle 19c/21c** vía `oracledb` (thin); **MongoDB** vía `mongodb`. Un comando levanta backend + frontend en `http://localhost:3000`. Aplicación `GatoTeca · Sistema de gestión`; vistas **Tablero · Préstamos · Alimentación · Gatos y salud · Reportes · MongoDB · Auditoría · Acceso / Seguridad**; API `/api`; panel `DB_TRACE` indica qué objeto de BD se ejecuta; todos los objetos tienen propósito visible; CRUD real en `reportes_consumo`; `MongoDB` también muestra `gatos` con `$jsonSchema`; sincronización Oracle→Mongo `PENDIENTE`→`replaceOne` upsert→`ENVIADO`. Reutiliza `pkg_gatoteca`, `pkg_reportes_gatoteca`, `pkg_ef_seguridad`, triggers, `gatos` + `reportes_consumo`. **Acceso / Seguridad** prueba `sp_ef_autenticar_usuario`, `trg_ef_bloqueo_usuario`, `sp_ef_desbloquear_usuario`, `ef_usuarios_sistema`, `ef_usuarios_auditoria`, 3 intentos → `BLOQUEADA`. Detalle y verificación en `docs/Informe_EF.md` §1.1, §8–§10; defensa `docs/Guion_Defensa_EF.md` (10 min, app ↔ código, individual).
 
 ```bash
 # 1) Instalar/verificar Oracle EF (SQL*Plus / SQL Developer / VS Code)
 #    con NLS_LANG=AMERICAN_AMERICA.AL32UTF8:
-#    database/01 -> database/02 -> database/03 -> packages ->
-#    functions -> procedures -> triggers/tgr_gatoteca.sql -> triggers/trg_ef_gatoteca.sql
+#    database/01 -> database/02 -> database/03 -> database/04_ef_acceso.sql ->
+#    packages/pkg_gatoteca.sql -> packages/pkg_reportes_gatoteca.sql -> packages/pkg_ef_seguridad.sql ->
+#    functions -> procedures ->
+#    triggers/tgr_gatoteca.sql -> triggers/trg_ef_gatoteca.sql -> triggers/trg_ef_acceso.sql
 # 2) .env raíz con MONGODB_URI=mongodb+srv://...   (no commitear)
 #    opcional ORACLE_USER ORACLE_PASSWORD ORACLE_CONNECT_STRING
 #    ORACLE_USER=GatoTecaDeveloper  ORACLE_PASSWORD=GatoTeca2026
@@ -363,11 +368,23 @@ Ciclo demo:
 Préstamos crear/devolver/multa/pago · Alimentación 1–5 ·
 Gatos VARRAY/RECORD/perfil/estado/fn_ef_ingreso_gato ·
 Reportes generar periodo + raza + encolar ·
-MongoDB sincronizar + CRUD + agregaciones ·
-Auditoría trg_ef_reporte_fila (FILA) + trg_ef_alimentacion_sentencia (SENTENCIA)
+MongoDB reportes_consumo + gatos + sincronizar + CRUD + agregaciones ·
+Auditoría trg_ef_reporte_fila (FILA) + trg_ef_alimentacion_sentencia (SENTENCIA) ·
+Acceso/Seguridad login Oracle + 3 intentos fallidos + ORA-20041 + desbloqueo + login correcto
 ```
 
-**Pruebas:** `anexos/pruebas_ef.sql` (18), `anexos/pruebas.sql` (EP2), `node --check app/server.js`, `node --check app/src/*.js`, `node --check app/public/app.js`. Script Mongo opcional: `scripts/03_ef_reportes_crud.mongodb.js`.
+**Pruebas:** `anexos/pruebas_ef.sql` (P1–P24), `anexos/pruebas.sql` (EP2), `node --check app/server.js`, `node --check app/src/*.js`, `node --check app/public/app.js`. Script Mongo opcional: `scripts/03_ef_reportes_crud.mongodb.js`.
+
+### Credenciales de demo — Login + bloqueo
+
+**Sólo para la defensa / desarrollo local. No son cuentas de producción, no se guardan contraseñas en `.env`, no se commitea `.env`, no se imprime `password_hash`.**
+
+| Usuario (`username`) | Contraseña demo | Rol | Prueba |
+|---|---|---|---|
+| `admin_gatoteca` | `GatoTeca2026!` | `ADMIN` | login correcto; clave `clave-mala`; 1/3 → 2/3 → 3/3 `BLOQUEADA` `ORA-20041`; desbloquear; login `GatoTeca2026!`. |
+| `bibliotecario` | `Biblioteca2026!` | `BIBLIOTECARIO` | segunda cuenta semilla; mismo trigger. |
+
+Flujo: `http://localhost:3000/#seguridad` → `POST /api/auth/login`. **3 intentos fallidos** con clave incorrecta `clave-mala` → `ORA-20042`, `ORA-20042`, `ORA-20041`. `intentos_fallidos=3`, `estado_cuenta='BLOQUEADA'`, `fecha_bloqueo=SYSDATE`. `ORA-20040` usuario inexistente; `ORA-20043` credenciales vacías. Un intento en `BLOQUEADA` → `ORA-20041`. **Desbloquear cuenta (Demo)** / `POST /api/auth/desbloquear` `{ "username": "admin_gatoteca" }` → `sp_ef_desbloquear_usuario`, `intentos_fallidos=0`, `ACTIVA`, `fecha_bloqueo=NULL`, evento `CUENTA_DESBLOQUEADA`. Ver `GET /api/auth/usuarios`, `GET /api/auth/auditoria`.
 
 ### Proceso central
 
@@ -388,11 +405,12 @@ Auditoría trg_ef_reporte_fila (FILA) + trg_ef_alimentacion_sentencia (SENTENCIA
 | Loops anidados | Gatos → alimentaciones |
 | Excepciones de usuario | `e_sin_gatos`, `e_sin_consumo`, `e_periodo_invalido`, `e_reporte_duplicado` |
 | Excepciones predefinidas | `NO_DATA_FOUND`, `TOO_MANY_ROWS`, `DUP_VAL_ON_INDEX`, `ZERO_DIVIDE` |
-| Paquete | `pkg_reportes_gatoteca` (especificación + cuerpo) |
-| Función standalone | `fn_ef_ingreso_gato` |
-| Procedimiento standalone | `sp_ef_actualizar_estado_gato` |
-| Trigger de fila | `trg_ef_reporte_fila` sobre `reporte_gato` |
-| Trigger de sentencia | `trg_ef_alimentacion_sentencia` sobre `alimentacion` |
+| Paquete | `pkg_reportes_gatoteca`, `pkg_ef_seguridad` (especificación + cuerpo); `pkg_gatoteca` reutilizado |
+| Constructores públicos / privados | `pkg_ef_seguridad.fn_usuario_rec_vacio`, `fn_crear_usuario_rec` / `fn_construir_usuario_rec`; `t_usuario_rec`; también `t_gato_rec`, `t_gatos_varray`; con/sin parámetros verificados |
+| Función standalone | `fn_ef_ingreso_gato`; `fn_total_gatos_activos`, `fn_calcular_multa`, etc. en `pkg_gatoteca`; `fn_promedio_seguro`, `fn_gato_por_nombre`, `fn_gatos_por_raza`, `fn_json_perfil_gato`, `fn_usuario_rec_vacio`, `fn_crear_usuario_rec` |
+| Procedimiento standalone | `sp_ef_actualizar_estado_gato`. Package: `sp_registrar_prestamo`, `sp_devolucion_ejemplar`, `sp_registrar_alimentacion`, `sp_generar_multas_masivo`, `sp_ef_autenticar_usuario`, `sp_ef_desbloquear_usuario`, `sp_generar_reporte_consumo`, `sp_encolar_reporte`, `sp_marcar_sincronizado`. **Procedimiento sin parámetros:** `sp_generar_multas_masivo`. |
+| Trigger de fila | `trg_ef_reporte_fila` sobre `reporte_gato`; `trg_ef_bloqueo_usuario` sobre `ef_usuarios_sistema`; `trg_prestamo_bir`; `trg_prestamo_estado_ejemplar`. **Condición login:** `BEFORE UPDATE OF intentos_fallidos`; `IF :NEW.intentos_fallidos >= 3`. |
+| Trigger de sentencia | `trg_ef_alimentacion_sentencia` sobre `alimentacion`; `trg_multa_aud_stmt` sobre `multa`. |
 
 ### Tablas y secuencias nuevas
 
@@ -402,6 +420,9 @@ Auditoría trg_ef_reporte_fila (FILA) + trg_ef_alimentacion_sentencia (SENTENCIA
 * `SINCRONIZACION_NOSQL`: cola de payloads hacia MongoDB.
 * `AUD_REPORTE`: auditoría de los triggers de fila y de sentencia.
 * `SEQ_REPORTE_GATO` y `SEQ_SINCRONIZACION`.
+* `EF_USUARIOS_SISTEMA`: `id_usuario`, `username UNIQUE`, `password_hash`, `rol`, `intentos_fallidos`, `estado_cuenta`, `fecha_bloqueo`, `ultimo_acceso`, `fecha_creacion`.
+* `EF_USUARIOS_AUDITORIA`: eventos `LOGIN_FALLIDO`, `LOGIN_EXITOSO`, `CUENTA_BLOQUEADA`, `CUENTA_DESBLOQUEADA`, `LOGIN_CUENTA_BLOQUEADA`, `USUARIO_INEXISTENTE`; no contraseñas.
+* `SEQ_EF_USUARIOS`.
 
 ### Instalación y pruebas
 
@@ -411,12 +432,15 @@ El orden es obligatorio:
 @database/01_gatoteca_init.sql
 @database/02_objetos_apoyo.sql
 @database/03_ef_esquema.sql
+@database/04_ef_acceso.sql
 @packages/pkg_gatoteca.sql
 @packages/pkg_reportes_gatoteca.sql
+@packages/pkg_ef_seguridad.sql
 @functions/fn_ef_ingreso_gato.sql
 @procedures/sp_ef_actualizar_estado_gato.sql
 @triggers/tgr_gatoteca.sql
 @triggers/trg_ef_gatoteca.sql
+@triggers/trg_ef_acceso.sql
 @anexos/pruebas_ef.sql
 ```
 
@@ -426,7 +450,7 @@ Luego, en MongoDB for VS Code conectado a `gatoteca_db`:
 scripts/03_ef_reportes_crud.mongodb.js
 ```
 
-`anexos/pruebas_ef.sql` cubre 18 casos: `RECORD`, `VARRAY`, cursores, `ZERO_DIVIDE`, JSON, generación de reportes, duplicados, periodo inválido, gato sin consumo, `NO_DATA_FOUND`, `TOO_MANY_ROWS`, cola de sincronización, triggers de fila y sentencia, objetos standalone y marcado de sincronización.
+`anexos/pruebas_ef.sql` cubre **P1–P24**: `RECORD`, `VARRAY`, constructores públicos/privados, procedimientos/funciones con/sin parámetros, cursores, loops anidados, `ZERO_DIVIDE`, JSON, generación de reportes, duplicados, periodo inválido, gato sin consumo, `NO_DATA_FOUND`, `TOO_MANY_ROWS`, `RAISE_APPLICATION_ERROR`, excepciones de usuario, cola de sincronización, triggers de fila/sentencia, objetos standalone, marcado de sincronización, login 1→2→3→4, `ORA-20040/41/42/43`, `CUENTA_BLOQUEADA`, auditoría, desbloqueo y login correcto.
 
 ### Documentación de la EF
 

@@ -79,7 +79,7 @@ Aolani Caiguan · Felipe Barra · Renata Orellana · Isidora Díaz
 7. Reutilizar `PKG_GATOTECA` (préstamos, devolución, multa, alimentación) y `fn_total_*`, `fn_calcular_multa`, `fn_ef_ingreso_gato`, `sp_*`, `fn_gatos_por_raza`, `fn_gato_por_nombre`, `fn_json_perfil_gato`, `fn_promedio_seguro`.
 8. Cada objeto Oracle tiene propósito visible; MongoDB CRUD real (no solo scripts).
 
-**Fuera de alcance:** migración histórica completa; Change Streams en tiempo real (sync bajo demanda); autenticación de usuarios; despliegue en producción. *Sincronización en tiempo real no incluida; la app la dispara con* `POST /api/sync`.
+**Incluido además:** login Oracle + `trg_ef_bloqueo_usuario` tras 3 intentos + desbloqueo + auditoría; no impide navegación en la defensa. **Fuera de alcance:** migración histórica completa; Change Streams en tiempo real (sync bajo demanda); autenticación/web de producción; despliegue en producción. *Sincronización en tiempo real no incluida; la app la dispara con* `POST /api/sync`.
 
 ### Visual sugerido
 
@@ -99,9 +99,9 @@ Aolani Caiguan · Felipe Barra · Renata Orellana · Isidora Díaz
 # Arquitectura
 
 ```text
-FRONTEND (app/public · SPA vanilla JS · 7 vistas)
+FRONTEND (app/public · SPA vanilla JS · 8 vistas)
   Tablero · Préstamos · Alimentación · Gatos y salud ·
-  Reportes · MongoDB · Auditoría
+  Reportes · MongoDB · Auditoría · Acceso / Seguridad + formularios · trazas BD                  
         │  fetch /api
         ▼
 BACKEND (Node + Express 5 · monolito · app/src/api.js)
@@ -114,6 +114,8 @@ ORACLE 21c                                MONGODB ATLAS
   SALUD_GATO · PATOLOGIA_GATO             $jsonSchema · uq_gato_periodo
   PKG_GATOTECA (reutilizado)                    CRUD · agregaciones
   PKG_REPORTES_GATOTECA                   replaceOne upsert ← sync
+  PKG_EF_SEGURIDAD + trg_ef_bloqueo_usuario
+  EF_USUARIOS_SISTEMA + EF_USUARIOS_AUDITORIA
   RECORD · VARRAY · cursores · loops
   REPORTE_GATO ──► SINCRONIZACION_NOSQL ─► POST /api/sync ─► MongoDB
   triggers fila/sentencia · AUD_REPORTE + AUD_GATOTECA
@@ -362,6 +364,42 @@ AFTER INSERT OR UPDATE OR DELETE ON alimentacion
 
 ---
 
+## Lámina 10b — Login + bloqueo tras 3 intentos fallidos
+
+### Texto en pantalla
+
+# Acceso / Seguridad
+
+**Objeto disparado:** `trg_ef_bloqueo_usuario` (`FOR EACH ROW`, `BEFORE UPDATE OF intentos_fallidos`)  
+**Procedimiento:** `pkg_ef_seguridad.sp_ef_autenticar_usuario`  
+**Desbloqueo:** `pkg_ef_seguridad.sp_ef_desbloquear_usuario`
+
+```text
+clave incorrecta 1 → intentos=1 ACTIVA      ORA-20042
+clave incorrecta 2 → intentos=2 ACTIVA      ORA-20042
+clave incorrecta 3 → intentos=3 BLOQUEADA   ORA-20041
+                     fecha_bloqueo=SYSDATE
+                     auditoría CUENTA_BLOQUEADA
+intento 4           → sigue BLOQUEADA       ORA-20041
+desbloquear         → intentos=0 ACTIVA fecha_bloqueo=NULL
+login correcto      → intentos=0 + ultimo_acceso + LOGIN_EXITOSO
+```
+
+**Tabla:** `EF_USUARIOS_SISTEMA` (`username`, `password_hash` SHA-256, `rol`, `intentos_fallidos`, `estado_cuenta`, `fecha_bloqueo`, `ultimo_acceso`).  
+**Auditoría:** `EF_USUARIOS_AUDITORIA`. **Por qué:** proteger en la base, no solo en la interfaz; transacción autónoma conserva intentos aunque `RAISE_APPLICATION_ERROR`; no `ORA-04091`; no guardar contraseñas.  
+**Demo app:** `http://localhost:3000/#seguridad`; ver `app/src/api.js`, `app/public/app.js renderSeguridad`, `triggers/trg_ef_acceso.sql`, `packages/pkg_ef_seguridad.sql`.
+
+### Visual sugerido
+
+* Captura `docs/capturas/08_acceso_seguridad.png` + `docs/capturas/09_bloqueo_3_intentos.png`.
+* Tres casillas `1/3`, `2/3`, `3/3`; flecha a `BLOQUEADA`; botón **Desbloquear cuenta (Demo)**.
+
+### Notas del expositor
+
+> “En la app, con una clave incorrecta, el procedimiento hace `UPDATE intentos_fallidos = intentos_fallidos + 1` en una transacción autónoma. En el tercer error el trigger, que está sobre `UPDATE OF intentos_fallidos`, evalúa `:NEW.intentos_fallidos`, pone `estado_cuenta='BLOQUEADA'`, `fecha_bloqueo=SYSDATE`, y registra el evento. El procedimiento lanza `ORA-20041`. Esto bloquea la cuenta, no toda la aplicación. `sp_ef_desbloquear_usuario` reinicia. El usuario inexistente `ORA-20040` no incrementa ninguna cuenta; `ORA-20042` es contraseña incorrecta; `ORA-20043` credenciales vacías.”
+
+---
+
 ## Lámina 11 — Integración y CRUD NoSQL
 
 ### Texto en pantalla
@@ -426,7 +464,7 @@ AFTER INSERT OR UPDATE OR DELETE ON alimentacion
 | Trigger fila | +1 |
 | Trigger sentencia | +1 con 3 filas |
 | Documento inválido | Rechazado por `$jsonSchema` |
-| **Full Stack en vivo** | 7 vistas sin errores JS; Préstamo `#100` + devolución + `ORA-20013`; alimentación + trigger; `Mestizo→9`; `Ñaña`; perfil JSON; `ORA-20013/20014`; estado restaurado; 12 sync `_id`1–12; Mongo CREATE/READ/UPDATE/DELETE; `origen=APP`; `observaciones`; `uq_gato_periodo`; `ORA-20004/20003/20012`; `node --check`; **12** gatos `ACTIVO` |
+| **Full Stack en vivo** | 8 vistas sin errores JS; Préstamo `#100` + devolución + `ORA-20013`; alimentación + trigger; `Mestizo→9`; `Ñaña`; perfil JSON; `ORA-20013/20014`; estado restaurado; 12 sync `_id`1–12; Mongo `reportes_consumo` + `gatos`; CREATE/READ/UPDATE/DELETE; `origen=APP`; `observaciones`; `uq_gato_periodo`; `ORA-20004/20003/20012`; `node --check`; **12** gatos `ACTIVO`. **Seguridad:** 1/3→2/3→3/3 `BLOQUEADA`, `ORA-20041`, `trg_ef_bloqueo_usuario`, desbloqueo, `LOGIN_*`, `CUENTA_BLOQUEADA`; **P19-P24**. |
 
 ### Visual sugerido
 
@@ -502,6 +540,7 @@ Taller de Base de Datos · BDY1103 · Sección 004D
 | e | Modelo documental y validación | 6 |
 | f | `RECORD`, `VARRAY`, cursores, loops y excepciones | 7–8 |
 | g | Paquete, funciones, procedimientos y triggers | 9–10 |
+| **Login + trigger bloqueo tras 3 intentos + auditoría + desbloqueo** | **Acceso / Seguridad** + código + prueba | **10b** |
 | h | Integración, CRUD, pruebas y conclusiones | 11–14 |
 
 ---
@@ -512,11 +551,11 @@ Taller de Base de Datos · BDY1103 · Sección 004D
 
 | Tramo | Láminas | Tiempo | Alternancia |
 |---|---|---|---|
-| Apertura + problema + arquitectura Full Stack | 1–4 | 1.5 min | app *Tablero* ↔ `app/src/api.js`, `app/public/app.js`, `app/server.js` |
-| Modelo relacional + documental + Full Stack | 5–6 | 1 min | Oracle `database/03_ef_esquema.sql` + `database/01...` ↔ Mongo `app/src/mongo.js`, `scripts/...`, app *MongoDB* |
-| PL/SQL `RECORD/VARRAY/cursors/loops/excepciones` | 7–8 | 1.5 min | app *Gatos→VARRAY* ↔ `packages/pkg_reportes_gatoteca.sql`; errores `ORA-20013/20014`, `ORA-20003`, `ORA-20004`, `ORA-20012`; prestamo `ORA-20013`; trigger `ORA-20030` |
-| Paquete + standalone + **triggers disparando/bloqueando** | 9–10 | 2 min | app *Préstamos*, *Alimentación*, *Reportes*, *Gatos→Estado* ↔ `packages/pkg_gatoteca.sql`, `fn_ef_ingreso_gato.sql`, `sp_ef_actualizar_estado_gato.sql`, `triggers/*`; app *Auditoría* |
-| Integración Oracle→Mongo + **CRUD + agregaciones** | 11 | 2 min | app *Reportes*→*MongoDB* sync ↔ `POST /api/reportes/generar`, `POST /api/sync`, `replaceOne`; CRUD `POST/GET/PATCH/DELETE /api/mongo/reportes`; `GET /api/mongo/agregaciones`; `sp_encolar_reporte`, `sp_marcar_sincronizado`, `$jsonSchema`; (opcional `scripts/03_ef_reportes_crud...`) |
-| Pruebas + cierre | 12–14 | 1 min | `anexos/pruebas_ef.sql`, `anexos/pruebas.sql`, `docs/capturas/*`; app *Auditoría*; conclusiones |
+| Apertura + arquitectura Full Stack | 1–4 | 1 min | app *Tablero* ↔ `app/src/api.js`, `app/public/app.js`, `app/server.js`, `DB_TRACE`. |
+| Modelo + **Acceso/Seguridad + trigger login** | 5–6, 10b | 1 min | app `#seguridad`: 1/3→2/3→3/3 `ORA-20041`; **`triggers/trg_ef_acceso.sql`** `trg_ef_bloqueo_usuario`; **`packages/pkg_ef_seguridad.sql`** `sp_ef_autenticar_usuario`, `sp_ef_desbloquear_usuario`, `PRAGMA AUTONOMOUS_TRANSACTION`; **`database/04_ef_acceso.sql`**; reset. |
+| `RECORD`, `VARRAY`, cursores, loops, excepciones | 7–8 | 1 min | app *Gatos→VARRAY/Buscar/Promedio*; `t_gato_rec`, `t_gatos_varray`, `c_gatos`, `c_consumo`, `e_*`, `ORA-200xx`. |
+| Paquete + standalone + triggers | 9–10 | 1.5 min | app Préstamos, Alimentación, Reportes, Gatos; `pkg_gatoteca`, `pkg_reportes_gatoteca`, `pkg_ef_seguridad`, `fn_ef_ingreso_gato`, `sp_ef_actualizar_estado_gato`, `trg_ef_reporte_fila`, `trg_ef_alimentacion_sentencia`, `trg_prestamo_bir`, `trg_multa_aud_stmt`; Auditoría. |
+| Oracle→Mongo + CRUD + agregaciones + `$jsonSchema` | 11 | 2 min | `POST /api/reportes/generar`, `POST /api/sync`, `replaceOne`; `reportes_consumo`; `gatos`; CRUD; `aggregate`; `sp_encolar_reporte`, `sp_marcar_sincronizado`; `uq_gato_periodo`. |
+| Pruebas + cierre | 12–14 | 1.5 min | **P1–P24** + P19b; `node --check`; capturas; `docs/Informe_EF.md` **a–p + IE1.1.1–IE3.3.1**; conclusiones. |
 
-**Corta en vivo si no alcanza:** quitar Playground opcional; quitar detalle `sp_generar_multas_masivo`; acortar objetos EP2 secundarios; mantener VARRAY→tabla, función calculando, procedimiento, trigger, sync, CRUD Mongo, agregación, error/bloqueo, auditoría.
+**Corta en vivo si no alcanza:** quitar Playground opcional; `sp_generar_multas_masivo`; objetos EP2 secundarios. **Mantener:** login 3 intentos + reset, VARRAY→tabla, función, procedimiento, trigger bloquea, trigger audita, sync, CRUD Mongo, agregación, `$jsonSchema`.
