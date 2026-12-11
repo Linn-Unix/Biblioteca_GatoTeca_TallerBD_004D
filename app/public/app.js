@@ -41,9 +41,96 @@ const TITLES = {
   alimentacion: ['Alimentación', 'Registro de consumo por gato y control de triggers.'],
   gatos: ['Gatos y salud', 'Ficha de cada gato, estado de salud y funciones PL/SQL.'],
   reportes: ['Reportes de consumo', 'Generación del reporte agregado y payload JSON.'],
-  mongo: ['MongoDB', 'Colección reportes_consumo: CRUD, agregaciones y sincronización.'],
-  auditoria: ['Auditoría', 'Evidencia de los triggers de fila y de sentencia.']
+  mongo: ['MongoDB', 'reportes_consumo + gatos: CRUD, agregaciones y sincronización.'],
+  auditoria: ['Auditoría', 'Evidencia de los triggers de fila y de sentencia.'],
+  seguridad: ['Acceso / Seguridad', 'Login Oracle; trg_ef_bloqueo_usuario tras 3 intentos fallidos.']
 };
+
+const DB_TRACE = {
+  dashboard: [
+    'pkg_gatoteca.fn_total_gatos_activos',
+    'fn_ef_ingreso_gato',
+    'prestamo', 'multa', 'reporte_gato', 'sincronizacion_nosql',
+    'aud_gatoteca', 'aud_reporte', 'reportes_consumo.countDocuments',
+    'condición gato.estado_biblioteca=ACTIVO'
+  ],
+  prestamos: [
+    'pkg_gatoteca.sp_registrar_prestamo',
+    'pkg_gatoteca.sp_devolucion_ejemplar',
+    'pkg_gatoteca.fn_calcular_multa',
+    'pkg_gatoteca.registrar_multa (privada)',
+    'pkg_gatoteca.sp_generar_multas_masivo',
+    'trg_prestamo_bir', 'trg_prestamo_estado_ejemplar', 'trg_multa_aud_stmt',
+    'prestamo', 'ejemplar', 'multa', 'aud_gatoteca',
+    'POST /api/prestamos', 'POST /api/prestamos/:id/devolucion', 'POST /api/multas/:id/pagar'
+  ],
+  alimentacion: [
+    'pkg_gatoteca.sp_registrar_alimentacion',
+    'pkg_gatoteca.fn_total_alimentacion (privada)',
+    'trg_ef_alimentacion_sentencia',
+    'aud_reporte', 'alimentacion', 'alimento',
+    'POST /api/alimentaciones'
+  ],
+  gatos: [
+    'pkg_reportes_gatoteca.fn_gatos_por_raza',
+    'pkg_reportes_gatoteca.fn_gato_por_nombre',
+    'pkg_reportes_gatoteca.fn_promedio_seguro',
+    'pkg_reportes_gatoteca.fn_json_perfil_gato',
+    'sp_ef_actualizar_estado_gato',
+    'fn_ef_ingreso_gato',
+    't_gato_rec', 't_gatos_varray', 'c_gatos',
+    'salud_gato', 'patologia_gato', 'gato.estado_biblioteca'
+  ],
+  reportes: [
+    'pkg_reportes_gatoteca.sp_generar_reporte_consumo',
+    'pkg_reportes_gatoteca.c_gatos', 'pkg_reportes_gatoteca.c_consumo',
+    'pkg_reportes_gatoteca.t_gato_rec', 'pkg_reportes_gatoteca.t_gatos_varray',
+    'pkg_reportes_gatoteca.fn_promedio (privada)',
+    'pkg_reportes_gatoteca.fn_estado_salud (privada)',
+    'pkg_reportes_gatoteca.sp_encolar_reporte',
+    'trg_ef_reporte_fila', 'reporte_gato', 'sincronizacion_nosql',
+    'POST /api/reportes/generar', 'GET /api/reportes/:id/payload'
+  ],
+  mongo: [
+    'MongoDB.reportes_consumo', 'MongoDB.gatos',
+    '$jsonSchema validationLevel=strict validationAction=error',
+    'uq_gato_periodo', 'ix_estado_salud', 'ix_raza',
+    'insertOne', 'find', 'updateOne', 'deleteOne', 'aggregate',
+    'replaceOne upsert', 'deleteOne sync',
+    'sp_marcar_sincronizado', 'sincronizacion_nosql ENVIADO/ERROR',
+    'scripts/01_primer_insert.mongodb.js',
+    'scripts/02_gatoteca_crud_completo.mongodb.js',
+    'scripts/03_ef_reportes_crud.mongodb.js'
+  ],
+  auditoria: [
+    'aud_gatoteca', 'aud_reporte',
+    'trg_prestamo_bir', 'trg_prestamo_estado_ejemplar', 'trg_multa_aud_stmt',
+    'trg_ef_reporte_fila FILA', 'trg_ef_alimentacion_sentencia SENTENCIA',
+    'INSERT', 'UPDATE', 'DELETE'
+  ],
+  seguridad: [
+    'pkg_ef_seguridad.sp_ef_autenticar_usuario',
+    'pkg_ef_seguridad.sp_ef_desbloquear_usuario',
+    'pkg_ef_seguridad.fn_usuario_rec_vacio',
+    'pkg_ef_seguridad.fn_crear_usuario_rec',
+    'pkg_ef_seguridad.fn_construir_usuario_rec (privada)',
+    'pkg_ef_seguridad.pr_registrar_intento_fallido (privada)',
+    'pkg_ef_seguridad.pr_auditar_autonomo (privada)',
+    'trg_ef_bloqueo_usuario FOR EACH ROW',
+    'ef_usuarios_sistema', 'ef_usuarios_auditoria',
+    'ORA-20040', 'ORA-20041', 'ORA-20042'
+  ]
+};
+
+function setDbTrace(objects, note = 'Objetos de BD invocados por esta vista') {
+  const el = document.getElementById('db-trace');
+  if (!el) return;
+  const list = objects?.length ? objects : ['Consulta sin objeto identificado'];
+  el.innerHTML = `
+    <strong>${esc(note)}</strong>
+    <span class="trace-items">${list.map((obj) => `<code>${esc(obj)}</code>`).join('')}</span>
+  `;
+}
 
 function todayISO() {
   const d = new Date();
@@ -211,6 +298,7 @@ function markNav(view) {
   const [title, subtitle] = TITLES[view] || TITLES.dashboard;
   document.getElementById('page-title').textContent = title;
   document.getElementById('page-subtitle').textContent = subtitle;
+  setDbTrace(DB_TRACE[view] || DB_TRACE.dashboard);
 }
 
 const RENDERERS = {
@@ -220,7 +308,8 @@ const RENDERERS = {
   gatos: renderGatos,
   reportes: renderReportes,
   mongo: renderMongo,
-  auditoria: renderAuditoria
+  auditoria: renderAuditoria,
+  seguridad: renderSeguridad
 };
 
 async function showView(view) {
@@ -952,10 +1041,11 @@ async function renderMongo() {
     if (estado) params.set('estado', estado);
     const sufijo = params.toString() ? `?${params}` : '';
 
-    const [docs, agg, sync] = await Promise.all([
+    const [docs, agg, sync, gatosDoc] = await Promise.all([
       api(`/mongo/reportes${sufijo}`),
       api('/mongo/agregaciones'),
-      api('/sync')
+      api('/sync'),
+      api('/mongo/gatos')
     ]);
     if (state.view !== 'mongo') return;
 
@@ -1081,6 +1171,45 @@ async function renderMongo() {
                 ${agg.porAlimento.length ? agg.porAlimento.map((a) => `
                   <tr><td>${esc(a._id)}</td><td class="num">${num(a.porciones)}</td><td class="num">${money(a.gasto)}</td></tr>
                 `).join('') : emptyRow(3)}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title">MongoDB · colecciones conviviendo</div>
+            <div class="card-sub"><span class="mono">reportes_consumo</span> (EF, sync Oracle + agregaciones) + <span class="mono">gatos</span> (EP3 catálogo documental). No se reemplaza ninguna.</div>
+          </div>
+          ${gatosDoc.validacion?.jsonSchema ? badge('gatos · $jsonSchema strict', 'ok') : badge('gatos sin validador', 'danger')}
+        </div>
+        <div class="card-body">
+          <div class="stat-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:16px">
+            ${stat('reportes_consumo', num(docs.length), 'documentos listados', 'accent')}
+            ${stat('gatos', num(gatosDoc.total), 'catálogo EP3', 'ok')}
+            ${stat('Validación', gatosDoc.validacion?.jsonSchema ? 'estricta' : '—', `${gatosDoc.validacion?.validationLevel || ''}`, 'purple', true)}
+          </div>
+          <div class="info-strip">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+            <span>Scripts intactos: <span class="mono">scripts/01_primer_insert.mongodb.js</span>, <span class="mono">scripts/02_gatoteca_crud_completo.mongodb.js</span>, <span class="mono">scripts/03_ef_reportes_crud.mongodb.js</span>. <span class="mono">gatos</span> no se modifica por la app.</span>
+          </div>
+        </div>
+        <div class="card-body tight" style="padding-top:0">
+          <div class="table-wrap">
+            <table class="data">
+              <thead><tr><th>_id</th><th>Gato</th><th>Raza</th><th>Estado</th><th>Alimento máx.</th><th>Salud</th></tr></thead>
+              <tbody>
+                ${gatosDoc.documentos.length ? gatosDoc.documentos.slice(0, 12).map((g) => `
+                  <tr>
+                    <td class="mono">${esc(g._id)}</td>
+                    <td class="cell-main">${esc(g.nombre)}</td>
+                    <td>${esc(g.raza)}</td>
+                    <td>${gatoBadge(g.estado_biblioteca)}</td>
+                    <td class="num">${num(g.alimentacion_config?.porciones_diarias_max)}</td>
+                    <td>${g.salud?.esterilizado ? badge('Esterilizado', 'ok') : badge('No', 'neutral')}${(g.salud?.patologias?.length || 0) > 0 ? ` ${num(g.salud.patologias.length)} patología(s)` : ''}</td>
+                  </tr>`).join('') : emptyRow(6, 'Colección gatos vacía. Scripts EP3 pueden poblarla.')}
               </tbody>
             </table>
           </div>
@@ -1270,6 +1399,170 @@ async function renderAuditoria() {
   }
 }
 
+/* ------------------------------------------------------------------ seguridad */
+const securityState = {
+  resultado: null,
+  ultimoTipo: '',
+  intentoVisual: null
+};
+
+async function renderSeguridad() {
+  try {
+    const [usuarios, auditoria] = await Promise.all([
+      api('/auth/usuarios'),
+      api('/auth/auditoria').catch(() => [])
+    ]);
+    if (state.view !== 'seguridad') return;
+
+    const admin = usuarios.find((u) => u.username === 'admin_gatoteca');
+    const mostrarUsuario = securityState.resultado?.usuario || admin || usuarios[0];
+    const intentosActivos = mostrarUsuario ? Number(mostrarUsuario.intentos_fallidos || 0) : 0;
+    const bloqueada = mostrarUsuario?.estado_cuenta === 'BLOQUEADA';
+
+    viewEl.innerHTML = `
+      <div class="info-strip">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 4 7v5c0 5 3.4 8.4 8 9 4.6-.6 8-4 8-9V7l-8-4z"/><path d="m9 12 2 2 4-4"/></svg>
+        <span><strong>Login + trigger Oracle:</strong> 3 intentos fallidos cambian automáticamente <span class="mono">intentos_fallidos >= 3</span>, <span class="mono">estado_cuenta='BLOQUEADA'</span>, <span class="mono">fecha_bloqueo=SYSDATE</span>; <span class="mono">trg_ef_bloqueo_usuario</span> inserta en <span class="mono">ef_usuarios_auditoria</span>. El bloqueo no impide navegar el resto de la app.</span>
+      </div>
+
+      <div class="grid-2-even">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">Probar acceso Oracle</div>
+              <div class="card-sub"><span class="mono">pkg_ef_seguridad.sp_ef_autenticar_usuario</span>; clave incorrecta incrementa intentos con transacción autónoma.</div>
+            </div>
+            ${bloqueada ? badge('BLOQUEADA', 'danger') : badge('ACTIVA', 'ok')}
+          </div>
+          <div class="card-body">
+            <form data-form="seguridad-login">
+              <div class="form-grid">
+                <div class="field">
+                  <label>Username</label>
+                  <input type="text" name="username" value="admin_gatoteca" required autocomplete="username" />
+                </div>
+                <div class="field">
+                  <label>Contraseña</label>
+                  <input type="password" name="password" value="GatoTeca2026!" required autocomplete="current-password" />
+                </div>
+              </div>
+              <div class="info-strip mt-16">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+                <span>Demo: <span class="mono">admin_gatoteca / GatoTeca2026!</span>; <span class="mono">bibliotecario / Biblioteca2026!</span>. Usa contraseña incorrecta para ver <strong>1/3 → 2/3 → 3/3 → BLOQUEADA</strong>. En la demo puedes poner <span class="mono">clave-mala</span>.</span>
+              </div>
+              <div class="form-actions">
+                <button class="btn btn-primary" type="submit">Probar login</button>
+                <span class="muted" style="font-size:12px">No se registra ni muestra la contraseña; la app permite seguir navegando.</span>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">Estado en vivo / resultado Oracle</div>
+              <div class="card-sub">Recarga <span class="mono">ef_usuarios_sistema</span>; el mensaje conserva código/mensaje exacto <span class="mono">ORA-200xx</span>.</div>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="stat-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:16px">
+              ${stat('Intentos', `${intentosActivos}/3`, mostrarUsuario?.username || 'usuario', intentosActivos >= 3 ? 'accent' : 'info')}
+              ${stat('Estado', mostrarUsuario?.estado_cuenta || '—', mostrarUsuario?.rol || '', bloqueada ? 'accent' : 'ok', true)}
+              ${stat('Fecha bloqueo', mostrarUsuario?.fecha_bloqueo || '—', 'fecha_bloqueo', bloqueada ? 'accent' : '', true)}
+            </div>
+            ${renderSecurityResult()}
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title">Cuentas del sistema</div>
+            <div class="card-sub">Sin <span class="mono">password_hash</span>; <span class="mono">intentos_fallidos</span>, <span class="mono">estado_cuenta</span>, <span class="mono">fecha_bloqueo</span>, <span class="mono">ultimo_acceso</span>.</div>
+          </div>
+          <div class="card-actions">
+            <button class="btn btn-ghost btn-sm" data-action="recargar-seguridad">Actualizar</button>
+            <button class="btn btn-danger btn-sm" data-action="desbloquear-usuario" data-username="${esc(mostrarUsuario?.username || 'admin_gatoteca')}" ${!bloqueada && intentosActivos === 0 ? 'disabled' : ''}>
+              Desbloquear cuenta (Demo)
+            </button>
+          </div>
+        </div>
+        <div class="card-body tight">
+          <div class="table-wrap">
+            <table class="data">
+              <thead><tr><th>ID</th><th>Username</th><th>Rol</th><th class="num">Intentos</th><th>Estado</th><th>Fecha bloqueo</th><th>Último acceso</th><th></th></tr></thead>
+              <tbody>
+                ${usuarios.length ? usuarios.map((u) => `
+                  <tr>
+                    <td class="mono">${u.id_usuario}</td>
+                    <td class="cell-main">${esc(u.username)}</td>
+                    <td>${esc(u.rol)}</td>
+                    <td class="num"><strong>${num(u.intentos_fallidos)}/3</strong></td>
+                    <td>${u.estado_cuenta === 'BLOQUEADA' ? badge('BLOQUEADA', 'danger') : badge(u.estado_cuenta, 'ok')}</td>
+                    <td class="muted nowrap">${esc(u.fecha_bloqueo || '—')}</td>
+                    <td class="muted nowrap">${esc(u.ultimo_acceso || '—')}</td>
+                    <td class="right nowrap"><button class="btn btn-ghost btn-sm" data-action="desbloquear-usuario" data-username="${esc(u.username)}" ${u.intentos_fallidos === 0 && u.estado_cuenta === 'ACTIVA' ? 'disabled' : ''}>Desbloquear</button></td>
+                  </tr>`).join('') : emptyRow(8, 'Sin usuarios.')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title">Auditoría de acceso</div>
+            <div class="card-sub">Eventos reales insertados por <span class="mono">sp_ef_autenticar_usuario</span>, <span class="mono">sp_ef_desbloquear_usuario</span> y <span class="mono">trg_ef_bloqueo_usuario</span>.</div>
+          </div>
+        </div>
+        <div class="card-body tight">
+          <div class="table-wrap" style="max-height:430px">
+            <table class="data">
+              <thead><tr><th>#</th><th>Fecha</th><th>Username</th><th>Evento</th><th>Detalle</th><th>Usuario BD</th></tr></thead>
+              <tbody>
+                ${auditoria.length ? auditoria.map((a) => `
+                  <tr>
+                    <td class="mono">${a.id_aud}</td>
+                    <td class="muted nowrap">${esc(a.fecha)}</td>
+                    <td>${esc(a.username || '—')}</td>
+                    <td>${a.evento === 'CUENTA_BLOQUEADA' ? badge(a.evento, 'danger') : a.evento === 'LOGIN_FALLIDO' ? badge(a.evento, 'accent') : badge(a.evento, 'info')}</td>
+                    <td>${esc((a.detalle || '').slice(0, 180))}</td>
+                    <td class="mono">${esc(a.usuario_bd)}</td>
+                  </tr>`).join('') : emptyRow(6, 'Sin eventos de acceso.')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    `;
+  } catch (err) {
+    viewEl.innerHTML = errorView(err);
+  }
+}
+
+function renderSecurityResult() {
+  const r = securityState.resultado;
+  if (!r) return '<div class="empty">Aún no hay resultado en esta sesión. Prueba un login correcto o incorrecto.</div>';
+  const e = r.error || {};
+  const oraCode = e.oraCode || r.oraCode || (r.ok ? 'SIN_ERROR' : 'ORA-SIN-CODIGO');
+  const message = e.message || r.mensaje || 'Acceso concedido.';
+  const username = r.username || r.usuario?.username || e.username || '';
+  const intentos = r.ok ? 0 : Number(e.intentos_fallidos || 0);
+  const estado = r.ok ? (r.usuario?.estado_cuenta || 'ACTIVA') : (e.estado_cuenta || 'ACTIVA');
+  const tipo = r.ok ? 'LOGIN_EXITOSO' : (e.tipo || 'ERROR_AUTENTICACION');
+
+  return `
+    <div class="${r.ok ? 'info-strip' : 'error-card'}">
+      <strong>${r.ok ? 'Acceso concedido' : 'Operación rechazada'} · ${esc(oraCode)}</strong><br />
+      <span class="mono">${esc(message)}</span><br />
+      <span class="muted">Objeto: <span class="mono">pkg_ef_seguridad.sp_ef_autenticar_usuario</span>${r.ok || e.intentos_fallidos >= 3 ? ' + <span class="mono">trg_ef_bloqueo_usuario</span>' : ''}</span><br />
+      <span>Username: <strong>${esc(username || '—')}</strong> · Tipo: ${esc(tipo)} · Intentos: <strong>${intentos}/3</strong> · Estado: ${esc(estado)}</span>
+    </div>`;
+}
+
 /* ------------------------------------------------------------------ events */
 viewEl.addEventListener('click', async (e) => {
   const btn = e.target.closest('[data-action]');
@@ -1282,6 +1575,20 @@ viewEl.addEventListener('click', async (e) => {
       case 'go':
         navigate(btn.dataset.view);
         break;
+      case 'recargar-seguridad':
+        await renderSeguridad();
+        break;
+      case 'desbloquear-usuario': {
+        const username = btn.dataset.username || 'admin_gatoteca';
+        const r = await api('/auth/desbloquear', {
+          method: 'POST',
+          body: JSON.stringify({ username })
+        });
+        securityState.resultado = { ok: true, username, mensaje: r.mensaje, usuario: r.usuario };
+        toast(r.mensaje, 'ok', 'Cuenta desbloqueada');
+        await renderSeguridad();
+        break;
+      }
       case 'filtrar-prestamos':
         state.prestamosFiltro = btn.dataset.estado;
         await renderPrestamos();
@@ -1371,6 +1678,24 @@ viewEl.addEventListener('submit', async (e) => {
       });
       toast(r.mensaje, 'ok', 'Alimentación registrada');
       await renderAlimentacion();
+    } else if (kind === 'seguridad-login') {
+      const username = String(fd.get('username') || '').trim();
+      const password = String(fd.get('password') || '');
+      try {
+        const r = await api('/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({ username, password })
+        });
+        securityState.resultado = { ...r, username, intentos_fallidos: 0 };
+        securityState.ultimoTipo = 'LOGIN_EXITOSO';
+        toast(r.mensaje, 'ok', 'Login Oracle');
+      } catch (err) {
+        const e = err.data?.error || { message: err.message };
+        securityState.resultado = { ok: false, username, error: e };
+        securityState.ultimoTipo = e.tipo || 'ERROR_AUTENTICACION';
+        toast(`${e.oraCode || 'ORA-SIN-CODIGO'}: ${e.message}`, 'error', 'Login rechazado');
+      }
+      await renderSeguridad();
     } else if (kind === 'varray') {
       const raza = encodeURIComponent(fd.get('raza'));
       state.varray = await api(`/gatos/varray/${raza}`);

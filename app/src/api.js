@@ -1,6 +1,16 @@
 import { Router } from 'express';
-import { all, one, call, callReturning, callWithOutput, dbError } from './oracle.js';
+import oracledb from 'oracledb';
 import {
+  all,
+  one,
+  call,
+  callReturning,
+  callWithOutput,
+  transaction,
+  dbError
+} from './oracle.js';
+import {
+  getDb,
   getReportes,
   mongoStatus,
   mongoError,
@@ -689,6 +699,28 @@ router.get('/mongo/reportes', wrap(async (req, res) => {
   res.json(docs);
 }));
 
+// Coleccion documental EP3, conviviendo con reportes_consumo de la EF.
+router.get('/mongo/gatos', wrap(async (req, res) => {
+  const db = await getDb();
+  const col = db.collection('gatos');
+  const [documentos, total, collectionInfo] = await Promise.all([
+    col.find({}).sort({ _id: 1 }).limit(200).toArray(),
+    col.countDocuments(),
+    db.listCollections({ name: 'gatos' }).toArray()
+  ]);
+
+  res.json({
+    coleccion: 'gatos',
+    total,
+    documentos,
+    validacion: {
+      jsonSchema: Boolean(collectionInfo[0]?.options?.validator?.$jsonSchema),
+      validationLevel: collectionInfo[0]?.options?.validationLevel || null,
+      validationAction: collectionInfo[0]?.options?.validationAction || null
+    }
+  });
+}));
+
 router.post('/mongo/reportes', wrap(async (req, res) => {
   const idGato = numberParam(req.body.id_gato, 'id_gato');
   const inicio = isoDate(req.body.inicio, 'inicio');
@@ -833,6 +865,225 @@ router.get('/mongo/agregaciones', wrap(async (req, res) => {
     porEstado,
     topGatos,
     porAlimento
+  });
+}));
+
+// ---------------------------------------------------------------------
+// Acceso / Seguridad: Oracle + trg_ef_bloqueo_usuario
+// ---------------------------------------------------------------------
+const AUTH_OBJETOS = [
+  'pkg_ef_seguridad.sp_ef_autenticar_usuario',
+  'pkg_ef_seguridad.fn_hash_sha256 (privada)',
+  'ef_usuarios_sistema',
+  'trg_ef_bloqueo_usuario',
+  'ef_usuarios_auditoria'
+];
+
+async function getAuthUser(username) {
+  const limpio = String(username || '').trim();
+  if (!limpio) return null;
+  const row = await one(
+    `SELECT id_usuario, username, rol, intentos_fallidos, estado_cuenta,
+            TO_CHAR(fecha_bloqueo, 'YYYY-MM-DD HH24:MI:SS') AS fecha_bloqueo,
+            TO_CHAR(ultimo_acceso, 'YYYY-MM-DD HH24:MI:SS') AS ultimo_acceso
+       FROM ef_usuarios_sistema
+      WHERE UPPER(username) = UPPER(:username)`,
+    { username: limpio }
+  );
+  return row;
+}
+
+async function getAuthAudit() {
+  return all(
+    `SELECT * FROM (
+       SELECT id_aud, id_usuario, username, evento, detalle,
+              TO_CHAR(fecha, 'YYYY-MM-DD HH24:MI:SS') AS fecha,
+              usuario_bd
+         FROM ef_usuarios_auditoria
+        ORDER BY id_aud DESC
+     ) WHERE ROWNUM <= 60`
+  );
+}
+
+function oracleNum(err) {
+  if (Number.isInteger(err?.errorNum)) return err.errorNum;
+  const match = String(err?.message || '').match(/ORA-(\d+)/i);
+  return match ? Number(match[1]) : null;
+}
+
+function loginFail(res, err, username) {
+  const num = oracleNum(err);
+  const rawMessage = String(err?.message || err?.msg || 'Error Oracle desconocido.');
+  const oraCode = num ? `ORA-${num}` : 'SIN_CODIGO_ORA';
+
+  const status =
+    num === 20040 ? 404 :
+    num === 20041 ? 423 :
+    num === 20042 ? 401 :
+    num === 20043 ? 400 :
+    400;
+
+  const tipo =
+    num === 20040 ? 'USUARIO_INEXISTENTE' :
+    num === 20041 ? 'CUENTA_BLOQUEADA' :
+    num === 20042 ? 'CONTRASENA_INCORRECTA' :
+    num === 20043 ? 'CREDENCIALES_VACIAS' :
+    'ERROR_AUTENTICACION';
+
+  // Responder con el error exacto de Oracle sin imprimir la contraseña.
+  return getAuthUser(username).then((usuario) => {
+    const intentos = Number(usuario?.intentos_fallidos || 0);
+    const estado = usuario?.estado_cuenta || 'DESCONOCIDA';
+    const objetosDisparados = [...AUTH_OBJETOS];
+    if (num === 20041 || intentos >= 3 || estado === 'BLOQUEADA') {
+      objetosDisparados.push('trg_ef_bloqueo_usuario -> CUENTA_BLOQUEADA');
+    }
+    if (num === 20042 || num === 20041) {
+      objetosDisparados.push('pkg_ef_seguridad.pr_registrar_intento_fallido (privada)');
+    }
+
+    res.status(status).json({
+      error: {
+        code: num,
+        oraCode,
+        message: rawMessage,
+        original_message: rawMessage,
+        mensaje: rawMessage,
+        tipo,
+        intentos_fallidos: intentos,
+        intentos_mostrar: `${intentos}/3`,
+        estado_cuenta: estado,
+        bloqueada: estado === 'BLOQUEADA' || num === 20041,
+        fecha_bloqueo: usuario?.fecha_bloqueo || null,
+        objeto_disparado: 'pkg_ef_seguridad.sp_ef_autenticar_usuario',
+        objetos_disparados: objetosDisparados
+      }
+    });
+  }).catch(() => {
+    res.status(status).json({
+      error: {
+        code: num,
+        oraCode,
+        message: rawMessage,
+        original_message: rawMessage,
+        mensaje: rawMessage,
+        tipo,
+        intentos_fallidos: 0,
+        intentos_mostrar: '0/3',
+        estado_cuenta: 'DESCONOCIDA',
+        objeto_disparado: 'pkg_ef_seguridad.sp_ef_autenticar_usuario',
+        objetos_disparados: AUTH_OBJETOS
+      }
+    });
+  });
+}
+
+router.post('/auth/login', async (req, res) => {
+  const username = String(req.body?.username || req.body?.usuario || '').trim();
+  const password = String(req.body?.password || req.body?.clave || req.body?.contrasena || '');
+
+  try {
+    const output = await transaction(async (conn) => {
+      const binds = {
+        username,
+        password,
+        id_usuario: { dir: oracledb.BIND_OUT, type: oracledb.NUMBER },
+        rol: { dir: oracledb.BIND_OUT, type: oracledb.STRING, maxSize: 30 },
+        ultimo_acceso: { dir: oracledb.BIND_OUT, type: oracledb.DATE },
+        mensaje: { dir: oracledb.BIND_OUT, type: oracledb.STRING, maxSize: 400 }
+      };
+
+      const result = await conn.execute(
+        `BEGIN pkg_ef_seguridad.sp_ef_autenticar_usuario(
+             :username, :password, :id_usuario, :rol, :ultimo_acceso, :mensaje
+           ); END;`,
+        binds
+      );
+
+      const out = result.outBinds || {};
+      return {
+        id_usuario: out.id_usuario ?? null,
+        rol: out.rol ?? null,
+        ultimo_acceso: out.ultimo_acceso ?? null,
+        mensaje: out.mensaje ?? null
+      };
+    });
+
+    const usuario = await getAuthUser(username);
+    res.json({
+      ok: true,
+      mensaje: output.mensaje || 'Acceso concedido.',
+      usuario: usuario || output,
+      objetos_disparados: [
+        'pkg_ef_seguridad.sp_ef_autenticar_usuario',
+        'pkg_ef_seguridad.fn_hash_sha256 (privada)',
+        'pkg_ef_seguridad.fn_construir_usuario_rec (privada)',
+        'trg_ef_bloqueo_usuario (UPDATE intentos; no bloquea en login exitoso)',
+        'ef_usuarios_sistema',
+        'ef_usuarios_auditoria LOGIN_EXITOSO'
+      ]
+    });
+  } catch (err) {
+    return loginFail(res, err, username);
+  }
+});
+
+router.post('/auth/desbloquear', wrap(async (req, res) => {
+  const username = String(req.body?.username || req.body?.usuario || '').trim();
+  if (!username) throw httpError(400, 'Debe indicar username.');
+
+  await call(
+    `BEGIN pkg_ef_seguridad.sp_ef_desbloquear_usuario(:username); END;`,
+    { username }
+  );
+
+  res.json({
+    ok: true,
+    mensaje: `Cuenta ${username} desbloqueada. intentos_fallidos=0; estado_cuenta=ACTIVA.`,
+    usuario: await getAuthUser(username),
+    objetos_disparados: [
+      'pkg_ef_seguridad.sp_ef_desbloquear_usuario',
+      'trg_ef_bloqueo_usuario (UPDATE intentos; condicion no bloquea)',
+      'ef_usuarios_sistema',
+      'ef_usuarios_auditoria CUENTA_DESBLOQUEADA'
+    ]
+  });
+}));
+
+router.get('/auth/usuarios', wrap(async (req, res) => {
+  const usuarios = await all(
+    `SELECT id_usuario, username, rol, intentos_fallidos, estado_cuenta,
+            TO_CHAR(fecha_bloqueo, 'YYYY-MM-DD HH24:MI:SS') AS fecha_bloqueo,
+            TO_CHAR(ultimo_acceso, 'YYYY-MM-DD HH24:MI:SS') AS ultimo_acceso,
+            TO_CHAR(fecha_creacion, 'YYYY-MM-DD HH24:MI') AS fecha_creacion
+       FROM ef_usuarios_sistema
+      ORDER BY id_usuario`
+  );
+  res.json(usuarios);
+}));
+
+router.get('/auth/auditoria', wrap(async (req, res) => {
+  res.json(await getAuthAudit());
+}));
+
+router.get('/auth/usuario-rec-vacio', wrap(async (req, res) => {
+  const lines = await callWithOutput(
+    `DECLARE
+       r pkg_ef_seguridad.t_usuario_rec := pkg_ef_seguridad.fn_usuario_rec_vacio();
+     BEGIN
+       DBMS_OUTPUT.PUT_LINE(
+         NVL(r.id_usuario, 0) || '|' || NVL(r.username, '') || '|' ||
+         NVL(r.rol, '') || '|' || NVL(r.intentos_fallidos, 0) || '|' ||
+         NVL(r.estado_cuenta, '') || '|' || NVL(r.fecha_bloqueo, DATE '1900-01-01') ||
+         '|' || NVL(r.ultimo_acceso, DATE '1900-01-01')
+       );
+     END;`
+  );
+  const linea = lines.find((l) => l.includes('|'));
+  res.json({
+    fuente: 'pkg_ef_seguridad.fn_usuario_rec_vacio (sin parámetros)',
+    salida_cruda: linea || null,
+    registro: linea ? linea.split('|') : null
   });
 }));
 

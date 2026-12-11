@@ -48,6 +48,10 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12h4l2.5-7 5 14 2.5-7H21"/></svg>
           <span>Auditoría</span>
         </button>
+        <button class="nav-item" data-view="seguridad">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 4 7v5c0 5 3.4 8.4 8 9 4.6-.6 8-4 8-9V7l-8-4z"/><path d="m9 12 2 2 4-4"/></svg>
+          <span>Acceso / Seguridad</span>
+        </button>
       </nav>
 
       <div class="sidebar-foot">
@@ -76,6 +80,11 @@
           </div>
         </div>
       </header>
+
+      <div class="db-trace" id="db-trace" aria-label="Objetos de base de datos ejecutados">
+        <strong>Objetos de BD en esta vista</strong>
+        <span>Selecciona una vista para ver lo que ejecuta.</span>
+      </div>
 
       <section id="view" class="view" aria-live="polite">
         <div class="loading-card">Cargando tablero…</div>
