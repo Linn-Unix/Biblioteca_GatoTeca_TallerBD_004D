@@ -19,8 +19,8 @@
 Sección 004D  
 Docente: Carlos Orellana
 
-**Integrantes (3):**  
-Aolani Caiguan · Felipe Barra · Renata Orellana
+**Integrantes:**  
+Aolani Caiguan · Felipe Barra · Renata Orellana · Isidora Díaz
 
 ### Visual sugerido
 
@@ -549,13 +549,14 @@ Taller de Base de Datos · BDY1103 · Sección 004D
 
 **Formato obligatorio:** *app usage ↔ source code review* alternados. No leer la lámina; apuntar a lo que se ve en pantalla y a la línea del código. Cada integrante puede defender solo cualquier parte. Prioridad: app viva + código que la implementa + qué dispara + por qué se implementó así + cómo aparece en el sistema.
 
-| Tramo | Láminas | Tiempo | Alternancia |
-|---|---|---|---|
-| Apertura + arquitectura Full Stack | 1–4 | 1 min | app *Tablero* ↔ `app/src/api.js`, `app/public/app.js`, `app/server.js`, `DB_TRACE`. |
-| Modelo + **Acceso/Seguridad + trigger login** | 5–6, 10b | 1 min | app `#seguridad`: 1/3→2/3→3/3 `ORA-20041`; **`triggers/trg_ef_acceso.sql`** `trg_ef_bloqueo_usuario`; **`packages/pkg_ef_seguridad.sql`** `sp_ef_autenticar_usuario`, `sp_ef_desbloquear_usuario`, `PRAGMA AUTONOMOUS_TRANSACTION`; **`database/04_ef_acceso.sql`**; reset. |
-| `RECORD`, `VARRAY`, cursores, loops, excepciones | 7–8 | 1 min | app *Gatos→VARRAY/Buscar/Promedio*; `t_gato_rec`, `t_gatos_varray`, `c_gatos`, `c_consumo`, `e_*`, `ORA-200xx`. |
-| Paquete + standalone + triggers | 9–10 | 1.5 min | app Préstamos, Alimentación, Reportes, Gatos; `pkg_gatoteca`, `pkg_reportes_gatoteca`, `pkg_ef_seguridad`, `fn_ef_ingreso_gato`, `sp_ef_actualizar_estado_gato`, `trg_ef_reporte_fila`, `trg_ef_alimentacion_sentencia`, `trg_prestamo_bir`, `trg_multa_aud_stmt`; Auditoría. |
-| Oracle→Mongo + CRUD + agregaciones + `$jsonSchema` | 11 | 2 min | `POST /api/reportes/generar`, `POST /api/sync`, `replaceOne`; `reportes_consumo`; `gatos`; CRUD; `aggregate`; `sp_encolar_reporte`, `sp_marcar_sincronizado`; `uq_gato_periodo`. |
-| Pruebas + cierre | 12–14 | 1.5 min | **P1–P24** + P19b; `node --check`; capturas; `docs/Informe_EF.md` **a–p + 12 indicadores oficiales**; conclusiones. |
+**Reparto exacto para 4 integrantes; máximo estricto 10:00 por grupo.** Formato interno **App (`http://localhost:3000`) ↔ VS Code**. **Cuadro detallado "qué archivo abrir y qué decir": `docs/Guion_Defensa_EF.md`.**
 
-**Corta en vivo si no alcanza:** quitar Playground opcional; `sp_generar_multas_masivo`; objetos EP2 secundarios. **Mantener:** login 3 intentos + reset, VARRAY→tabla, función, procedimiento, trigger bloquea, trigger audita, sync, CRUD Mongo, agregación, `$jsonSchema`.
+| Integrante | Tiempo | Contenido | App + código |
+|---|---:|---|---|
+| **Integrante 1** | **0:00–2:15** | Contexto GatoTeca; arquitectura dual + Full Stack; **Login + `trg_ef_bloqueo_usuario`**; intentos `1→2→3→4`, `1/3→2/3→3/3`, `ORA-20041`, `ORA-20042`, `ORA-20040`, `ORA-20043`, `BLOQUEADA`, `CUENTA_BLOQUEADA`. `sp_ef_autenticar_usuario`, `sp_ef_desbloquear_usuario`, `PRAGMA AUTONOMOUS_TRANSACTION`, no `ORA-04091`, reset. | `#tablero`, `#seguridad`, `app/public`, `app/src`, `app/server.js`; `database/04_ef_acceso.sql`, `packages/pkg_ef_seguridad.sql`, `triggers/trg_ef_acceso.sql`, `app/src/api.js`; `trg_ef_bloqueo_usuario` + auditoría. |
+| **Integrante 2** | **2:15–4:45** | **Objetos PL/SQL operativos:** `PKG_GATOTECA`; procedimientos/funciones con/sin parámetros; `sp_registrar_prestamo`, `sp_devolucion_ejemplar`, `registrar_multa`, `sp_registrar_alimentacion`, `sp_generar_multas_masivo`, `fn_total_gatos_activos`, `fn_calcular_multa`, `fn_dias_atraso`, `fn_total_alimentacion`; `sp_ef_actualizar_estado_gato`, `fn_ef_ingreso_gato`. **Triggers fila/sentencia** `trg_prestamo_bir`, `trg_prestamo_estado_ejemplar`, `trg_multa_aud_stmt`, `trg_ef_reporte_fila`, `trg_ef_alimentacion_sentencia`. **`RECORD`, `VARRAY`.** **Excepciones** `NO_DATA_FOUND`, `TOO_MANY_ROWS`, `ZERO_DIVIDE`, `DUP_VAL_ON_INDEX`, `OTHERS`, `e_*`, `RAISE`, `RAISE_APPLICATION_ERROR`; `ORA-200xx`. | `packages/pkg_gatoteca.sql`, `triggers/tgr_gatoteca.sql`, `triggers/trg_ef_gatoteca.sql`, `functions/fn_ef_ingreso_gato.sql`, `procedures/sp_ef_actualizar_estado_gato.sql`; `renderPrestamos`, `renderAlimentacion`, `renderGatos`, `renderAuditoria`. |
+| **Integrante 3** | **4:45–7:15** | **`PKG_REPORTES_GATOTECA` + `PKG_EF_SEGURIDAD`.** Constructores públicos `fn_usuario_rec_vacio`, `fn_crear_usuario_rec`; privado `fn_construir_usuario_rec`; `SPEC`/`BODY`. `t_gato_rec`, `t_gatos_varray`, `t_usuario_rec`. **Cursores explícitos con parámetros + loops anidados** `c_gatos`, `c_consumo`, `r_gato`, `r_consumo`. `sp_generar_reporte_consumo`, `fn_gatos_por_raza`, `fn_gato_por_nombre`, `fn_promedio_seguro`, `fn_json_perfil_gato`, `fn_estado_salud`, `fn_promedio`. **Encolado `PENDIENTE`** `sp_encolar_reporte`; `payload_json`. **Sincronización** `sp_marcar_sincronizado`, `replaceOne`, `_id`, `ENVIADO`/`ERROR`. | `packages/pkg_reportes_gatoteca.sql`, `packages/pkg_ef_seguridad.sql`, `app/src/api.js`, `app/src/oracle.js`; `POST /api/reportes/generar`, `POST /api/reportes/:id/encolar`, `GET /api/reportes/:id/payload`, `POST /api/sync`. |
+| **Integrante 4** | **7:15–9:30** | **MongoDB Atlas `gatos` + `reportes_consumo`.** `$jsonSchema`, `validationLevel:'strict'`, `validationAction:'error'`. **CRUD** `insertOne`, `find`, `updateOne`, `deleteOne`, `insertMany`, `updateMany`, `deleteMany`, `Create Read Update Delete`. **Agregaciones** `$match`, `$group`, `$project`, `$sort`, `$limit`, `$unwind`, `$sum`, `$avg`, `$round`, `$elemMatch`. **SQL Oracle vs MongoDB** ventajas/desventajas según negocio; integración no reemplazo. Conclusiones + mejoras; `aud_reporte`, `aud_gatoteca`, `P1–P24`, `node --check`, 12 + 12 + 12. | `app/src/mongo.js`, `renderMongo`, `scripts/01_primer_insert.mongodb.js`, `scripts/02_gatoteca_crud_completo.mongodb.js`, `scripts/03_ef_reportes_crud.mongodb.js`, `GET /api/mongo/gatos`, `GET/POST/PATCH/DELETE /api/mongo/reportes`, `GET /api/mongo/agregaciones`. |
+| **Colchón** | **9:30–10:00** | Reserva; respuestas; no iniciar nada que no pueda terminar. | Reabrir solo objeto/app + código ya mostrado. |
+
+**Corta en vivo si no alcanza:** Playground opcional; detalle secundario; no sacrificar app↔código, trigger login, VARRAY, sync, CRUD, agregación, `$jsonSchema`.
