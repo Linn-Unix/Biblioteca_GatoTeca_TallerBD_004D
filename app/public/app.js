@@ -122,12 +122,12 @@ const DB_TRACE = {
   ]
 };
 
-function setDbTrace(objects, note = 'Objetos de BD invocados por esta vista') {
+function setDbTrace(objects) {
   const el = document.getElementById('db-trace');
   if (!el) return;
+  el.open = false;
   const list = objects?.length ? objects : ['Consulta sin objeto identificado'];
-  el.innerHTML = `
-    <strong>${esc(note)}</strong>
+  el.querySelector('.trace-content').innerHTML = `
     <span class="trace-items">${list.map((obj) => `<code>${esc(obj)}</code>`).join('')}</span>
   `;
 }
@@ -153,8 +153,21 @@ function soloFecha(value) {
 
 function fechaHora(value) {
   if (!value) return '—';
-  if (typeof value === 'string') return value.replace('T', ' ').slice(0, 16);
-  return new Date(value).toLocaleString('es-CL', { dateStyle: 'short', timeStyle: 'short' });
+  const raw = String(value);
+  const dateOnly = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (dateOnly) return `${dateOnly[3]}/${dateOnly[2]}/${dateOnly[1]}`;
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return raw;
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('es-CL', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23'
+  }).formatToParts(date).map(({ type, value: part }) => [type, part]));
+  return `${parts.day}/${parts.month}/${parts.year} ${parts.hour}:${parts.minute}`;
 }
 
 async function api(path, options = {}) {
@@ -209,6 +222,16 @@ function saludBadge(estado) {
 function gatoBadge(estado) {
   const map = { ACTIVO: 'ok', ADOPTADO: 'info', FALLECIDO: 'neutral' };
   return badge(estado || '—', map[estado] || 'neutral');
+}
+
+function gatoAvatarTone(color) {
+  const normalized = String(color || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (/(carey|tortie|tortuga)/.test(normalized)) return 'tortie';
+  if (/(naran|anaran|orange|ginger|roj)/.test(normalized)) return 'orange';
+  if (/(blanc|white|crema)/.test(normalized)) return 'white';
+  if (/(negr|black|oscuro)/.test(normalized)) return 'black';
+  if (/(gris|gray|grey|plom)/.test(normalized)) return 'gray';
+  return 'neutral';
 }
 
 function operacionBadge(op) {
@@ -360,7 +383,7 @@ async function renderDashboard() {
     const pendientes = Number(k.sync_pendientes) || 0;
 
     viewEl.innerHTML = `
-      <div class="stat-grid">
+      <div class="stat-grid dashboard-kpis">
         ${stat('Gatos activos', num(k.gatos_activos), 'estado_biblioteca = ACTIVO', 'ok')}
         ${stat('Gatos registrados', num(k.gatos_registrados), 'pkg_gatoteca.fn_total_gatos_activos', 'ok')}
         ${stat('Préstamos activos', num(k.prestamos_activos), `${num(k.prestamos_atrasados)} atrasados`, 'info')}
@@ -626,7 +649,7 @@ async function renderAlimentacion() {
     const precios = Object.fromEntries(bootstrap.alimentos.map((a) => [a.id_alimento, Number(a.precio)]));
 
     viewEl.innerHTML = `
-      <div class="grid-2">
+      <div class="grid-2 feeding-grid">
         <div class="card">
           <div class="card-head">
             <div>
@@ -679,13 +702,14 @@ async function renderAlimentacion() {
           </div>
         </div>
 
-        <div class="card">
-          <div class="card-head">
-            <div>
-              <div class="card-title">¿Qué ocurre al registrar?</div>
-              <div class="card-sub">Trazabilidad del proceso.</div>
-            </div>
-          </div>
+        <details class="card feeding-help">
+          <summary class="feeding-help-summary">
+            <span>
+              <span class="card-title">¿Qué ocurre al registrar?</span>
+              <span class="card-sub">Trazabilidad del proceso.</span>
+            </span>
+            <span class="trace-chevron" aria-hidden="true">⌄</span>
+          </summary>
           <div class="card-body">
             <div class="flow" style="flex-direction:column;align-items:stretch">
               <div class="flow-node"><b>1 · Validaciones</b><span>Existencias y rango 1–5 con excepciones ORA-20001 a ORA-20006.</span></div>
@@ -698,7 +722,7 @@ async function renderAlimentacion() {
               <div><b>${money(alimentaciones.reduce((s, a) => s + Number(a.subtotal || 0), 0))}</b> consumo listado</div>
             </div>
           </div>
-        </div>
+        </details>
       </div>
 
       <div class="card">
@@ -835,7 +859,7 @@ async function renderGatos() {
         ${gatos.map((g) => `
           <div class="cat-card">
             <div class="cat-top">
-              <div class="cat-avatar">${esc((g.nombre || '?').charAt(0))}</div>
+              <div class="cat-avatar cat-avatar-${gatoAvatarTone(g.color)}">${esc((g.nombre || '?').charAt(0))}</div>
               <div>
                 <div class="cat-name">${esc(g.nombre)}</div>
                 <div class="cat-meta">${esc(g.raza)} · ${g.sexo === 'M' ? 'Macho' : 'Hembra'} · ${esc(g.color || 'sin color')}</div>
@@ -853,12 +877,78 @@ async function renderGatos() {
             </div>
             <div class="cat-meta">Llegó el ${esc(g.fecha_llegada)} · ${num(g.patologias.length)} registro(s) clínico(s)</div>
             <div class="cat-actions">
-              <button class="btn btn-ghost btn-sm" data-action="perfil" data-id="${g.id_gato}">Perfil JSON</button>
+              <button class="btn btn-ghost btn-sm" data-action="perfil" data-id="${g.id_gato}">Detalle</button>
               <button class="btn btn-ghost btn-sm" data-action="estado" data-id="${g.id_gato}" data-nombre="${esc(g.nombre)}" data-estado="${esc(g.estado_biblioteca)}">Estado</button>
             </div>
           </div>`).join('')}
       </div>
     `;
+
+    const gatosLayout = viewEl.querySelector('.grid-2');
+    const [testsCard, metricsCard] = gatosLayout.children;
+    const catGrid = viewEl.querySelector('.cat-grid');
+    const testsDetails = document.createElement('details');
+    testsDetails.className = 'card gatos-tests';
+    testsDetails.innerHTML = `
+      <summary class="gatos-tests-summary">
+        <span>
+          <span class="card-title">Pruebas de funciones PL/SQL y búsqueda RECORD</span>
+          <span class="card-sub">VARRAY, búsqueda de gato y promedio seguro.</span>
+        </span>
+        <span class="trace-chevron" aria-hidden="true">⌄</span>
+      </summary>`;
+    testsDetails.append(testsCard.querySelector('.card-body'));
+    testsCard.replaceWith(testsDetails);
+    gatosLayout.replaceWith(metricsCard);
+
+    const catalog = document.createElement('section');
+    catalog.className = 'cat-catalog';
+    catalog.innerHTML = `
+      <div class="cat-catalog-head">
+        <div>
+          <div class="card-title">Catálogo de gatos</div>
+          <div class="card-sub">Busca por nombre o estado del plantel.</div>
+        </div>
+        <div class="cat-search-row">
+          <label class="sr-only" for="cat-search">Buscar por nombre o estado</label>
+          <input id="cat-search" type="search" placeholder="Buscar nombre o estado…" autocomplete="off" />
+          <label class="sr-only" for="cat-state-filter">Filtrar por estado del plantel</label>
+          <select id="cat-state-filter" aria-label="Filtrar por estado del plantel">
+            <option value="">Todos los estados</option>
+            ${[...new Set(gatos.map((g) => g.estado_biblioteca).filter(Boolean))].map((estado) => `<option value="${esc(estado)}">${esc(estado)}</option>`).join('')}
+          </select>
+        </div>
+      </div>`;
+    catalog.append(catGrid);
+    const catEmpty = document.createElement('div');
+    catEmpty.id = 'cat-empty';
+    catEmpty.className = 'empty';
+    catEmpty.hidden = true;
+    catEmpty.textContent = 'No hay gatos que coincidan con la búsqueda.';
+    catalog.append(catEmpty);
+    viewEl.append(testsDetails);
+    viewEl.insertBefore(catalog, testsDetails);
+
+    const catSearch = catalog.querySelector('#cat-search');
+    const catStateFilter = catalog.querySelector('#cat-state-filter');
+    const catCards = [...catGrid.querySelectorAll('.cat-card')];
+    catCards.forEach((card, index) => {
+      card.dataset.state = gatos[index].estado_biblioteca || '';
+    });
+    const filterCats = () => {
+      const query = catSearch.value.trim().toLocaleLowerCase();
+      const estado = catStateFilter.value;
+      let visible = 0;
+      catCards.forEach((card) => {
+        const searchText = `${card.querySelector('.cat-name').textContent} ${card.querySelector('.cat-tags').textContent}`.toLocaleLowerCase();
+        const matches = searchText.includes(query) && (!estado || card.dataset.state === estado);
+        card.hidden = !matches;
+        if (matches) visible += 1;
+      });
+      catEmpty.hidden = visible > 0;
+    };
+    catSearch.addEventListener('input', filterCats);
+    catStateFilter.addEventListener('change', filterCats);
   } catch (err) {
     viewEl.innerHTML = errorView(err);
   }
@@ -975,7 +1065,7 @@ async function renderReportes() {
         ${stat('Reportes', num(reportes.length), 'tabla reporte_gato', 'info')}
         ${stat('Gasto total', money(gasto), 'consumo agregado', 'accent')}
         ${stat('Porciones', num(porciones), 'suma de cantidades', 'ok')}
-        ${stat('Última generación', reportes.length ? reportes[reportes.length - 1].fecha_generacion : '—', 'fecha_generacion', 'purple', true)}
+        ${stat('Última generación', reportes.length ? fechaHora(reportes[reportes.length - 1].fecha_generacion) : '—', 'fecha_generacion', 'purple', true)}
       </div>
 
       <div class="card">
@@ -994,7 +1084,7 @@ async function renderReportes() {
                   <tr>
                     <td class="mono">${r.id_reporte}</td>
                     <td class="cell-main">${esc(r.gato)}</td>
-                    <td class="nowrap muted">${esc(r.periodo_inicio)} → ${esc(r.periodo_fin)}</td>
+                    <td class="nowrap muted">${fechaHora(r.periodo_inicio)} → ${fechaHora(r.periodo_fin)}</td>
                     <td class="num">${num(r.total_porciones)}</td>
                     <td class="num"><strong>${money(r.total_gastado)}</strong></td>
                     <td class="num">${num(r.num_alimentaciones)}</td>
@@ -1110,7 +1200,7 @@ async function renderMongo() {
                   <tr>
                     <td class="mono">${esc(d._id)}</td>
                     <td><div class="cell-main">${esc(d.gato?.nombre)}</div><div class="cell-sub">${esc(d.gato?.raza)} · ${esc(d.gato?.estado_biblioteca)}</div></td>
-                    <td class="nowrap muted">${soloFecha(d.periodo?.inicio)} → ${soloFecha(d.periodo?.fin)}</td>
+                    <td class="nowrap muted">${fechaHora(d.periodo?.inicio)} → ${fechaHora(d.periodo?.fin)}</td>
                     <td class="num">${num(d.consumo?.total_porciones)}</td>
                     <td class="num"><strong>${money(d.consumo?.total_gastado)}</strong></td>
                     <td>${saludBadge(d.estado_salud)}</td>
@@ -1273,7 +1363,7 @@ function modalNuevoDoc() {
 
 function modalEditarDoc(doc) {
   openModal({
-    title: `Editar documento ${doc._id}`,
+    title: doc.gato?.nombre ? `Editar reporte: ${doc.gato.nombre}` : `Editar documento ${doc._id}`,
     subtitle: 'UPDATE con $set sobre reportes_consumo.',
     submitText: 'Guardar cambios',
     body: `
@@ -1314,7 +1404,7 @@ function modalEliminarDoc(id, nombre) {
     submitText: 'Eliminar definitivamente',
     danger: true,
     body: `
-      <div class="info-strip" style="border-color:#eec6c6;background:var(--danger-soft);color:var(--danger)">
+      <div class="info-strip" style="border-color:var(--danger-border);background:var(--danger-soft);color:var(--danger)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
         <span>Esta acción ejecuta <span class="mono">deleteOne(&#123;_id: ${id}&#125;)</span>. No se puede deshacer.</span>
       </div>`,
@@ -1358,7 +1448,7 @@ async function renderAuditoria() {
                       <td class="cell-main">${esc(a.tabla)}</td>
                       <td>${operacionBadge(a.operacion)}</td>
                       <td class="mono">${esc(a.usuario)}</td>
-                      <td class="muted nowrap">${esc(a.fecha)}</td>
+                      <td class="muted nowrap">${fechaHora(a.fecha)}</td>
                     </tr>`).join('') : emptyRow(5, 'Sin eventos de EP2.')}
                 </tbody>
               </table>
@@ -1385,7 +1475,7 @@ async function renderAuditoria() {
                       <td class="cell-main">${esc(a.tabla)}${a.id_reporte ? `<div class="cell-sub">reporte ${a.id_reporte}</div>` : ''}</td>
                       <td>${operacionBadge(a.operacion)}</td>
                       <td>${badge(a.nivel, a.nivel === 'FILA' ? 'info' : 'purple')}</td>
-                      <td class="muted nowrap">${esc(a.fecha)}</td>
+                      <td class="muted nowrap">${fechaHora(a.fecha)}</td>
                     </tr>`).join('') : emptyRow(5, 'Sin eventos de la EF.')}
                 </tbody>
               </table>
@@ -1786,6 +1876,23 @@ document.getElementById('btn-refresh').addEventListener('click', () => showView(
 
 navItems.forEach((btn) => {
   btn.addEventListener('click', () => navigate(btn.dataset.view));
+});
+
+const themeToggle = document.getElementById('btn-theme-toggle');
+function applyTheme(theme) {
+  const activeTheme = theme === 'dark' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = activeTheme;
+  const nextThemeLabel = activeTheme === 'dark' ? 'Activar modo claro' : 'Activar modo oscuro';
+  themeToggle.setAttribute('aria-label', nextThemeLabel);
+  themeToggle.title = nextThemeLabel;
+  themeToggle.setAttribute('aria-pressed', String(activeTheme === 'dark'));
+}
+
+applyTheme(localStorage.getItem('gatoteca-theme'));
+themeToggle.addEventListener('click', () => {
+  const nextTheme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  applyTheme(nextTheme);
+  localStorage.setItem('gatoteca-theme', nextTheme);
 });
 
 (async function init() {
