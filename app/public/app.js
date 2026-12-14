@@ -234,6 +234,36 @@ function gatoAvatarTone(color) {
   return 'neutral';
 }
 
+// Fotos opcionales: app/public/img/gatos/<nombre-del-gato>.jpg|.jpeg|.png|.webp
+// Si no hay archivo, se mantiene la inicial del gato.
+const FOTO_EXTS = ['jpg', 'jpeg', 'png', 'webp'];
+
+function gatoFotoSlug(nombre) {
+  // La ñ se conserva (Ñaña ≠ Nana); el resto de tildes se quitan.
+  return String(nombre || '').toLowerCase().replace(/ñ/g, '\u0001').normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '').replace(/\u0001/g, 'ñ').trim()
+    .replace(/[^a-z0-9ñ]+/g, '-').replace(/^-|-$/g, '');
+}
+
+function gatoFotoError(img) {
+  const next = Number(img.dataset.ext || 0) + 1;
+  if (next < FOTO_EXTS.length) {
+    img.dataset.ext = next;
+    img.src = `/img/gatos/${encodeURIComponent(img.dataset.slug)}.${FOTO_EXTS[next]}`;
+  } else {
+    img.remove();
+  }
+}
+window.gatoFotoError = gatoFotoError;
+
+function gatoAvatar(nombre, color, extraClass = '') {
+  const slug = gatoFotoSlug(nombre);
+  const img = slug
+    ? `<img class="cat-photo" alt="${esc(nombre)}" src="/img/gatos/${encodeURIComponent(slug)}.jpg" data-slug="${slug}" data-ext="0" onerror="gatoFotoError(this)" />`
+    : '';
+  return `<div class="cat-avatar cat-avatar-${gatoAvatarTone(color)} ${extraClass}">${esc((nombre || '?').charAt(0))}${img}</div>`;
+}
+
 function operacionBadge(op) {
   const map = { INSERT: 'ok', UPDATE: 'warn', DELETE: 'danger' };
   return badge(op, map[op] || 'neutral');
@@ -859,7 +889,7 @@ async function renderGatos() {
         ${gatos.map((g) => `
           <div class="cat-card">
             <div class="cat-top">
-              <div class="cat-avatar cat-avatar-${gatoAvatarTone(g.color)}">${esc((g.nombre || '?').charAt(0))}</div>
+              ${gatoAvatar(g.nombre, g.color)}
               <div>
                 <div class="cat-name">${esc(g.nombre)}</div>
                 <div class="cat-meta">${esc(g.raza)} · ${g.sexo === 'M' ? 'Macho' : 'Hembra'} · ${esc(g.color || 'sin color')}</div>
@@ -980,7 +1010,12 @@ async function modalPerfil(id) {
       subtitle: 'Generado por pkg_reportes_gatoteca.fn_json_perfil_gato con JSON_OBJECT y JSON_ARRAYAGG.',
       submitText: 'Cerrar',
       wide: true,
-      body: `<pre class="code">${esc(JSON.stringify(perfil, null, 2))}</pre>`,
+      body: `
+        <div class="cat-top" style="margin-bottom:12px">
+          ${gatoAvatar(perfil.nombre, perfil.color, 'cat-avatar-lg')}
+          <div class="cat-name">${esc(perfil.nombre)}</div>
+        </div>
+        <pre class="code">${esc(JSON.stringify(perfil, null, 2))}</pre>`,
       onSubmit: async () => {}
     });
   } catch (err) {
