@@ -1,0 +1,4 @@
+Fotos de los gatos (opcional).
+Nombre del archivo = nombre del gato en minúsculas, sin tildes, espacios como guion.
+Ej: "Nana" -> nana.jpg ; "Ñaña" -> ñaña.jpg ; "Don Gato" -> don-gato.png
+Formatos: .jpg .jpeg .png .webp. Si falta la foto, se muestra la inicial.
