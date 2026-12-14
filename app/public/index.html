@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GatoTeca · Sistema de gestión</title>
+  <meta name="description" content="Aplicación Full Stack de la biblioteca GatoTeca: Oracle PL/SQL + MongoDB." />
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐾</text></svg>" />
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4.5 10.6V4.8l5 2.7a8.3 8.3 0 0 1 5 0l5-2.7v5.8a7.5 7.5 0 0 1-15 0Z" />
+            <path d="M9 12h.01M15 12h.01M8 14.3l-5.2-1.2M8 15.3l-5.2.5m13.2-1.5 5.2-1.2m-5.2 2.2 5.2.5" />
+            <path d="M11.3 14.2h1.4l-.7.8-.7-.8Z" fill="currentColor" stroke="none" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <strong>GatoTeca</strong>
+          <span>Biblioteca &amp; bienestar felino</span>
+        </div>
+      </div>
+
+      <nav class="nav" aria-label="Secciones">
+        <button class="nav-item active" data-view="dashboard">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span>Tablero</span>
+        </button>
+        <button class="nav-item" data-view="prestamos">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          <span>Préstamos</span>
+        </button>
+        <button class="nav-item" data-view="alimentacion">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 10h16"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M8 3c0 2 8 2 8 0"/></svg>
+          <span>Alimentación</span>
+        </button>
+        <button class="nav-item" data-view="gatos">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.5-7 10-7 10z"/></svg>
+          <span>Gatos y salud</span>
+        </button>
+        <button class="nav-item" data-view="reportes">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></svg>
+          <span>Reportes</span>
+        </button>
+        <button class="nav-item" data-view="mongo">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7"/></svg>
+          <span>MongoDB</span>
+        </button>
+        <button class="nav-item" data-view="auditoria">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12h4l2.5-7 5 14 2.5-7H21"/></svg>
+          <span>Auditoría</span>
+        </button>
+        <button class="nav-item" data-view="seguridad">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 4 7v5c0 5 3.4 8.4 8 9 4.6-.6 8-4 8-9V7l-8-4z"/><path d="m9 12 2 2 4-4"/></svg>
+          <span>Acceso / Seguridad</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-foot">
+        <div class="db-status" id="db-status">
+          <div class="db-row"><span class="dot pending" data-db="oracle"></span> Oracle XE</div>
+          <div class="db-row"><span class="dot pending" data-db="mongo"></span> MongoDB Atlas</div>
+        </div>
+        <p class="sidebar-note">Taller de Base de Datos<br />BDY1103 · Sección 004D</p>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="topbar-titles">
+          <h1 id="page-title">Tablero</h1>
+          <p id="page-subtitle">Resumen del sistema y del flujo Oracle → MongoDB.</p>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn btn-ghost" id="btn-refresh" title="Volver a cargar los datos">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>
+            Actualizar
+          </button>
+          <button class="btn btn-ghost theme-toggle" id="btn-theme-toggle" type="button" aria-label="Activar modo oscuro" title="Activar modo oscuro" aria-pressed="false">
+            <svg class="theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path fill="#111814" d="M20.7 14.2A8.6 8.6 0 0 1 9.8 3.3 9.1 9.1 0 1 0 20.7 14.2Z" /></svg>
+            <svg class="theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" /></svg>
+          </button>
+          <div class="user-chip" title="Usuario conectado">
+            <span class="user-avatar">GT</span>
+            <span class="user-name">GatoTecaDeveloper</span>
+          </div>
+        </div>
+      </header>
+
+      <details class="db-trace" id="db-trace">
+        <summary>
+          <span>Ver objetos de BD / PL-SQL asociados</span>
+          <span class="trace-chevron" aria-hidden="true">⌄</span>
+        </summary>
+        <div class="trace-content" aria-label="Objetos de base de datos ejecutados">
+          <span class="trace-items">Selecciona una vista para ver lo que ejecuta.</span>
+        </div>
+      </details>
+
+      <section id="view" class="view" aria-live="polite">
+        <div class="loading-card">Cargando tablero…</div>
+      </section>
+    </main>
+  </div>
+
+  <div id="modal-root"></div>
+  <div id="toast-root" class="toast-root"></div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

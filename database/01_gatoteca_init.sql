@@ -286,16 +286,26 @@ INSERT INTO empleado VALUES (10, '20333444-5', 'Joaquin',  'Carrasco', 'Asistent
 -- 1: devuelto a tiempo
 INSERT INTO prestamo VALUES (1, 1,  4,  1, SYSDATE-30, SYSDATE-23, SYSDATE-25);
 -- 2 a 11: devueltos con atraso (cada uno tiene multa)
-INSERT INTO prestamo VALUES (2, 2,  5,  2, SYSDATE-60, SYSDATE-53, SYSDATE-48); -- 5 dias
-INSERT INTO prestamo VALUES (3, 3,  7,  3, SYSDATE-58, SYSDATE-51, SYSDATE-49); -- 2 dias
-INSERT INTO prestamo VALUES (4, 4,  9,  1, SYSDATE-55, SYSDATE-48, SYSDATE-40); -- 8 dias
-INSERT INTO prestamo VALUES (5, 5,  10, 4, SYSDATE-50, SYSDATE-43, SYSDATE-42); -- 1 dia
-INSERT INTO prestamo VALUES (6, 6,  13, 5, SYSDATE-47, SYSDATE-40, SYSDATE-30); -- 10 dias
-INSERT INTO prestamo VALUES (7, 7,  14, 2, SYSDATE-45, SYSDATE-38, SYSDATE-35); -- 3 dias
-INSERT INTO prestamo VALUES (8, 8,  15, 6, SYSDATE-40, SYSDATE-33, SYSDATE-27); -- 6 dias
-INSERT INTO prestamo VALUES (9, 9,  8,  7, SYSDATE-35, SYSDATE-28, SYSDATE-24); -- 4 dias
-INSERT INTO prestamo VALUES (10, 10, 12, 8, SYSDATE-30, SYSDATE-23, SYSDATE-16); -- 7 dias
-INSERT INTO prestamo VALUES (11, 11, 19, 9, SYSDATE-25, SYSDATE-18, SYSDATE-16); -- 2 dias
+-- 5 dias de atraso
+INSERT INTO prestamo VALUES (2, 2,  5,  2, SYSDATE-60, SYSDATE-53, SYSDATE-48);
+-- 2 dias de atraso
+INSERT INTO prestamo VALUES (3, 3,  7,  3, SYSDATE-58, SYSDATE-51, SYSDATE-49);
+-- 8 dias de atraso
+INSERT INTO prestamo VALUES (4, 4,  9,  1, SYSDATE-55, SYSDATE-48, SYSDATE-40);
+-- 1 dia de atraso
+INSERT INTO prestamo VALUES (5, 5,  10, 4, SYSDATE-50, SYSDATE-43, SYSDATE-42);
+-- 10 dias de atraso
+INSERT INTO prestamo VALUES (6, 6,  13, 5, SYSDATE-47, SYSDATE-40, SYSDATE-30);
+-- 3 dias de atraso
+INSERT INTO prestamo VALUES (7, 7,  14, 2, SYSDATE-45, SYSDATE-38, SYSDATE-35);
+-- 6 dias de atraso
+INSERT INTO prestamo VALUES (8, 8,  15, 6, SYSDATE-40, SYSDATE-33, SYSDATE-27);
+-- 4 dias de atraso
+INSERT INTO prestamo VALUES (9, 9,  8,  7, SYSDATE-35, SYSDATE-28, SYSDATE-24);
+-- 7 dias de atraso
+INSERT INTO prestamo VALUES (10, 10, 12, 8, SYSDATE-30, SYSDATE-23, SYSDATE-16);
+-- 2 dias de atraso
+INSERT INTO prestamo VALUES (11, 11, 19, 9, SYSDATE-25, SYSDATE-18, SYSDATE-16);
 -- 12 y 13: activos y atrasados (sin multa todavia -> para calcularla con PL/SQL)
 INSERT INTO prestamo VALUES (12, 12, 1,  10, SYSDATE-15, SYSDATE-8, NULL);
 INSERT INTO prestamo VALUES (13, 3,  11, 1,  SYSDATE-12, SYSDATE-5, NULL);

@@ -159,7 +159,7 @@ CREATE OR REPLACE PACKAGE BODY pkg_gatoteca AS
     FUNCTION fn_total_gatos_activos RETURN NUMBER IS
         v_total NUMBER;
     BEGIN
-        -- gato no tiene columna de estado: se cuentan todos los gatos
+        -- gato no tiene columna de estado en la EP2: se cuentan todos los gatos
         SELECT COUNT(*) INTO v_total FROM gato;
         RETURN v_total;
     END fn_total_gatos_activos;
